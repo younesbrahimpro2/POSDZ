@@ -103,7 +103,8 @@ const messages: Record<Locale, Record<string, string>> = {
     view: "التفاصيل", status: "الحالة", date: "التاريخ", total: "الإجمالي",
     itemCount: "عدد المنتجات", draft: "مسودة", ordered: "مؤكد",
     part_received: "استلام جزئي", received: "مستلم بالكامل", cancelled: "ملغى",
-    details: "تفاصيل طلب الشراء", confirm: "تأكيد الطلب",
+    details: "تفاصيل طلب الشراء", confirm: "تأكيد الطلب", cancel: "إلغاء الطلب",
+    cancelSuccess: "تم إلغاء طلب الشراء.",
     confirmSuccess: "تم تأكيد طلب الشراء.", receive: "استلام البضائع",
     warehouse: "المخزن المستلم", deliveryNote: "رقم وصل التسليم",
     receivedQuantity: "كمية الاستلام الآن", remaining: "المتبقي",
@@ -137,6 +138,7 @@ const messages: Record<Locale, Record<string, string>> = {
     itemCount: "Articles", draft: "Brouillon", ordered: "Confirmée",
     part_received: "Partiellement reçue", received: "Entièrement reçue", cancelled: "Annulée",
     details: "Détails de la commande", confirm: "Confirmer la commande",
+    cancel: "Annuler la commande", cancelSuccess: "Commande annulée.",
     confirmSuccess: "Commande confirmée.", receive: "Réceptionner",
     warehouse: "Entrepôt de réception", deliveryNote: "Bon de livraison",
     receivedQuantity: "Quantité reçue maintenant", remaining: "Restant",
@@ -171,6 +173,7 @@ const messages: Record<Locale, Record<string, string>> = {
     itemCount: "Items", draft: "Draft", ordered: "Confirmed",
     part_received: "Partially received", received: "Fully received", cancelled: "Cancelled",
     details: "Purchase order details", confirm: "Confirm order",
+    cancel: "Cancel order", cancelSuccess: "Purchase order cancelled.",
     confirmSuccess: "Purchase order confirmed.", receive: "Receive goods",
     warehouse: "Receiving warehouse", deliveryNote: "Supplier delivery note",
     receivedQuantity: "Quantity received now", remaining: "Remaining",
@@ -431,6 +434,30 @@ export function PurchasesPage({ locale }: Props) {
       }
       await loadOrderDetails(selectedOrder.id);
       setNotice(t.confirmSuccess);
+      setReload((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelOrder() {
+    if (!selectedOrder) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await apiFetch(
+        "/purchases/" + selectedOrder.id + "/cancel",
+        { method: "POST" },
+      );
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as { detail?: string };
+        throw new Error(body.detail ?? t.failed);
+      }
+      await loadOrderDetails(selectedOrder.id);
+      setNotice(t.cancelSuccess);
       setReload((value) => value + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.failed);
@@ -756,6 +783,12 @@ export function PurchasesPage({ locale }: Props) {
                 <button className="primary-button purchases-action" type="button" disabled={busy}
                   onClick={() => void confirmOrder()}>
                   <Check size={15} />{t.confirm}
+                </button>
+              )}
+              {canWrite && ["draft", "ordered"].includes(selectedOrder.status) && (
+                <button className="secondary-button purchases-action" type="button" disabled={busy}
+                  onClick={() => void cancelOrder()}>
+                  <X size={15} />{t.cancel}
                 </button>
               )}
               {canWrite && ["ordered", "part_received"].includes(selectedOrder.status) && (
