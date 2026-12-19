@@ -91,6 +91,7 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0008_sale_checkout_integrity.sql
           psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0009_purchase_receipts_and_payables.sql
           psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0010_purchase_receipt_relationships.sql
+          psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0011_supplier_payment_settlement.sql
 
       - name: Seed isolated organisation fixtures
         env:
