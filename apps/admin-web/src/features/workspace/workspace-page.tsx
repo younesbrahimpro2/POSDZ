@@ -12,6 +12,7 @@ import { CashPage } from "@/features/cash/cash-page";
 import { InventoryPage } from "@/features/inventory/inventory-page";
 import { FinancePage } from "@/features/finance/finance-page";
 import { PosPage } from "@/features/pos/pos-page";
+import { SalesHistoryPage } from "@/features/sales/sales-history-page";
 import ar from "@/i18n/messages/ar.json";
 import fr from "@/i18n/messages/fr.json";
 import en from "@/i18n/messages/en.json";
@@ -291,6 +292,8 @@ export function WorkspacePage() {
             <PosPage locale={locale} />
           ) : activeModule === "cash" ? (
             <CashPage locale={locale} />
+          ) : activeModule === "sales" ? (
+            <SalesHistoryPage locale={locale} />
           ) : activeModule === "finance" ? (
             <FinancePage locale={locale} />
           ) : activeModule === "inventory" ? (
