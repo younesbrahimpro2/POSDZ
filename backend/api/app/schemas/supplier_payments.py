@@ -103,11 +103,25 @@ class SupplierPaymentResponse(BaseModel):
 class SupplierStatementReceipt(BaseModel):
     receipt_id: UUID
     receipt_number: str
+    purchase_id: UUID
     branch_id: UUID
+    warehouse_id: UUID
     total_amount: Decimal
+    returned_amount: Decimal
     paid_amount: Decimal
     outstanding_amount: Decimal
     created_at: datetime
+
+
+class SupplierStatementReturn(BaseModel):
+    id: UUID
+    receipt_id: UUID
+    receipt_number: str
+    return_reference: str
+    supplier_credit_note: str | None
+    reason: str
+    total_amount: Decimal
+    returned_at: datetime
 
 
 class SupplierStatementPayment(BaseModel):
@@ -125,7 +139,9 @@ class SupplierStatementResponse(BaseModel):
     code: str
     legal_name: str
     total_receipts: Decimal
+    total_returns: Decimal
     total_paid: Decimal
     outstanding_amount: Decimal
     receipts: list[SupplierStatementReceipt]
+    returns: list[SupplierStatementReturn]
     payments: list[SupplierStatementPayment]
