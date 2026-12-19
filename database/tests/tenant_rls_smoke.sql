@@ -22,6 +22,14 @@ BEGIN
         RAISE EXCEPTION 'RLS did not isolate products';
     END IF;
 
+    IF (SELECT count(*) FROM cash_registers) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate cash registers';
+    END IF;
+
+    IF (SELECT count(*) FROM cash_sessions) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate cash sessions';
+    END IF;
+
     IF EXISTS (
         SELECT 1 FROM memberships
          WHERE organization_id <> '11111111-1111-4111-8111-111111111111'
@@ -29,7 +37,61 @@ BEGIN
         RAISE EXCEPTION 'Cross-tenant membership rows are visible';
     END IF;
 END;
-$$;
+$;
+
+INSERT INTO cash_movements (
+    organization_id, cash_session_id, movement_type, amount, reason,
+    created_by, idempotency_key
+)
+VALUES (
+    '11111111-1111-4111-8111-111111111111',
+    '11111111-1111-4111-8111-111111111116',
+    'cash_in', 15.00, 'RLS smoke test',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'rls-smoke-cash-in-a'
+);
+
+DO $
+BEGIN
+    IF (SELECT count(*) FROM cash_movements) <> 1 THEN
+        RAISE EXCEPTION 'Cash movement was not recorded';
+    END IF;
+
+    BEGIN
+        INSERT INTO cash_movements (
+            organization_id, cash_session_id, movement_type, amount, reason,
+            created_by, idempotency_key
+        )
+        VALUES (
+            '11111111-1111-4111-8111-111111111111',
+            '11111111-1111-4111-8111-111111111116',
+            'cash_in', 15.00, 'Duplicate smoke test',
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            'rls-smoke-cash-in-a'
+        );
+        RAISE EXCEPTION 'Duplicate cash idempotency key should have been rejected';
+    EXCEPTION WHEN unique_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        UPDATE cash_movements
+           SET reason = 'Should not be allowed'
+         WHERE idempotency_key = 'rls-smoke-cash-in-a';
+        RAISE EXCEPTION 'Cash movement history mutation should have been rejected';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$;
+
+UPDATE cash_sessions
+   SET status = 'closed',
+       counted_closing_amount = 115.00,
+       expected_closing_amount = 115.00,
+       closed_by = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+       closed_at = now()
+ WHERE id = '11111111-1111-4111-8111-111111111116';
 
 UPDATE products
    SET selling_price = 12.50
