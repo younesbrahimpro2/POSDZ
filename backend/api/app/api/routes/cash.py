@@ -299,6 +299,36 @@ async def open_cash_session(
     if register is None:
         raise HTTPException(status_code=404, detail="Cash register not found")
 
+    # Recheck after the register lock so concurrent retries return the original session.
+    retry_result = await db.execute(
+        text("""
+            SELECT session.id, session.register_id, register.name AS register_name,
+                   session.status, session.opening_amount, session.expected_closing_amount,
+                   session.counted_closing_amount, session.opened_at, session.closed_at
+              FROM cash_sessions AS session
+              JOIN cash_registers AS register
+                ON register.id = session.register_id
+               AND register.organization_id = session.organization_id
+             WHERE session.organization_id = :organization_id
+               AND session.idempotency_key = :idempotency_key
+        """),
+        {
+            "organization_id": principal.organization_id,
+            "idempotency_key": idempotency_key,
+        },
+    )
+    retry_row = retry_result.mappings().first()
+    if retry_row is not None:
+        if (
+            retry_row["register_id"] != payload.register_id
+            or retry_row["opening_amount"] != payload.opening_amount
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Idempotency key was already used with a different opening request",
+            )
+        return await _session_response(db, principal.organization_id, dict(retry_row))
+
     session_id = uuid4()
     try:
         await db.execute(
@@ -340,17 +370,6 @@ async def open_cash_session(
             detail="This register already has an open session or the idempotency key was reused",
         ) from exc
 
-    row = {
-        "id": session_id,
-        "register_id": payload.register_id,
-        "register_name": register["name"],
-        "status": "open",
-        "opening_amount": payload.opening_amount,
-        "expected_closing_amount": None,
-        "counted_closing_amount": None,
-        "opened_at": None,
-        "closed_at": None,
-    }
     stored = await db.execute(
         text("""
             SELECT id, register_id, status, opening_amount, expected_closing_amount,
@@ -396,6 +415,8 @@ async def create_cash_movement(
             existing_row["cash_session_id"] != session_id
             or existing_row["movement_type"] != payload.movement_type
             or existing_row["amount"] != payload.amount
+            or existing_row["reason"] != payload.reason
+            or existing_row["reference"] != payload.reference
         ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -417,6 +438,34 @@ async def create_cash_movement(
         raise HTTPException(status_code=404, detail="Cash session not found")
     if cash_session["status"] != "open":
         raise HTTPException(status_code=409, detail="Cash session is not open")
+
+    # The session lock serializes cash writes; recheck idempotency after acquiring it.
+    retry_movement = await db.execute(
+        text("""
+            SELECT id, cash_session_id, movement_type, amount, reason, reference, created_at
+              FROM cash_movements
+             WHERE organization_id = :organization_id
+               AND idempotency_key = :idempotency_key
+        """),
+        {
+            "organization_id": principal.organization_id,
+            "idempotency_key": idempotency_key,
+        },
+    )
+    retry_row = retry_movement.mappings().first()
+    if retry_row is not None:
+        if (
+            retry_row["cash_session_id"] != session_id
+            or retry_row["movement_type"] != payload.movement_type
+            or retry_row["amount"] != payload.amount
+            or retry_row["reason"] != payload.reason
+            or retry_row["reference"] != payload.reference
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Idempotency key was already used with a different cash movement",
+            )
+        return CashMovementResponse(**dict(retry_row))
 
     if payload.movement_type in {"cash_out", "cash_drop"}:
         available = await _expected_cash_balance(db, principal.organization_id, session_id)
