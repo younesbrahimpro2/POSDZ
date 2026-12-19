@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Check, ChevronDown, Plus, RefreshCw } from "lucide-react";
+import { ArrowLeftRight, Check, Plus, RefreshCw, X } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-provider";
 
 type Locale = "ar" | "fr" | "en";
@@ -157,10 +157,11 @@ export function StockTransfersPanel({ locale, canWrite }: Props) {
         setWarehouses(warehouseData.filter((item) => item.is_active));
         setProducts(productData.items.filter((item) => item.is_active));
         setTransfers(transferData);
-        setSourceWarehouse((current) => current || warehouseData.find((item) => item.is_active)?.id || "");
-        setDestinationWarehouse((current) => current || warehouseData.find(
-          (item) => item.is_active && item.id !== sourceWarehouse,
-        )?.id || "");
+        const activeWarehouseIds = warehouseData
+          .filter((item) => item.is_active)
+          .map((item) => item.id);
+        setSourceWarehouse((current) => current || activeWarehouseIds[0] || "");
+        setDestinationWarehouse((current) => current || activeWarehouseIds[1] || "");
         setError("");
       } catch (cause) {
         if (!active) return;
@@ -171,7 +172,7 @@ export function StockTransfersPanel({ locale, canWrite }: Props) {
     }
     void load();
     return () => { active = false; };
-  }, [apiFetch, reload, t.failed, sourceWarehouse]);
+  }, [apiFetch, reload, t.failed]);
 
   function updateLine(row: number, field: keyof Omit<DraftLine, "row">, value: string) {
     requestKey.current = null;
@@ -235,7 +236,6 @@ export function StockTransfersPanel({ locale, canWrite }: Props) {
     }
   }
 
-  const activeBranches = branches.filter((branch) => branch.is_active);
   const availableDestinationWarehouses = warehouses.filter(
     (warehouse) => warehouse.id !== sourceWarehouse,
   );
@@ -320,7 +320,7 @@ export function StockTransfersPanel({ locale, canWrite }: Props) {
                       requestKey.current = null;
                       setLines((current) => current.filter((item) => item.row !== line.row));
                     }}>
-                    <ChevronDown size={14} />
+                    <X size={14} />
                   </button>
                 ) : null}
               </div>
