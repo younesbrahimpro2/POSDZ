@@ -20,6 +20,7 @@ from app.schemas.supplier_payments import (
     SupplierStatementPayment,
     SupplierStatementReceipt,
     SupplierStatementResponse,
+    SupplierStatementReturn,
 )
 
 router = APIRouter(prefix="/purchases", tags=["supplier-settlements"])
@@ -157,7 +158,7 @@ async def _payment_detail(
 @router.get(
     "/suppliers/{supplier_id}/statement",
     response_model=SupplierStatementResponse,
-    summary="Read the supplier statement and outstanding receipt balances",
+    summary="Read supplier receipts, returns, payments and payable balance",
 )
 async def get_supplier_statement(
     supplier_id: UUID,
@@ -184,16 +185,23 @@ async def get_supplier_statement(
     receipts_result = await db.execute(
         text("""
             SELECT receipt.id AS receipt_id, receipt.receipt_number,
-                   receipt.branch_id, receipt.total_amount, receipt.created_at,
-                   COALESCE(SUM(allocation.amount), 0) AS paid_amount
+                   receipt.purchase_id, receipt.branch_id, receipt.warehouse_id,
+                   receipt.total_amount, receipt.created_at,
+                   COALESCE((
+                       SELECT SUM(allocation.amount)
+                         FROM supplier_payment_allocations AS allocation
+                        WHERE allocation.receipt_id = receipt.id
+                          AND allocation.organization_id = receipt.organization_id
+                   ), 0) AS paid_amount,
+                   COALESCE((
+                       SELECT SUM(supplier_return.total_amount)
+                         FROM supplier_returns AS supplier_return
+                        WHERE supplier_return.receipt_id = receipt.id
+                          AND supplier_return.organization_id = receipt.organization_id
+                   ), 0) AS returned_amount
               FROM purchase_receipts AS receipt
-              LEFT JOIN supplier_payment_allocations AS allocation
-                ON allocation.receipt_id = receipt.id
-               AND allocation.supplier_id = receipt.supplier_id
-               AND allocation.organization_id = receipt.organization_id
              WHERE receipt.organization_id = :organization_id
                AND receipt.supplier_id = :supplier_id
-             GROUP BY receipt.id
              ORDER BY receipt.created_at DESC, receipt.receipt_number DESC
         """),
         {"organization_id": organization_id, "supplier_id": supplier_id},
@@ -202,20 +210,49 @@ async def get_supplier_statement(
     receipts = []
     total_receipts = Decimal("0")
     total_paid = Decimal("0")
+    total_returns = Decimal("0")
     for row in receipt_rows:
         total_amount = Decimal(row["total_amount"])
         paid_amount = Decimal(row["paid_amount"])
+        returned_amount = Decimal(row["returned_amount"])
         receipts.append(SupplierStatementReceipt(
             receipt_id=row["receipt_id"],
             receipt_number=row["receipt_number"],
+            purchase_id=row["purchase_id"],
             branch_id=row["branch_id"],
+            warehouse_id=row["warehouse_id"],
             total_amount=total_amount,
+            returned_amount=returned_amount,
             paid_amount=paid_amount,
-            outstanding_amount=money(total_amount - paid_amount),
+            outstanding_amount=money(
+                total_amount - returned_amount - paid_amount
+            ),
             created_at=row["created_at"],
         ))
         total_receipts += total_amount
         total_paid += paid_amount
+        total_returns += returned_amount
+
+    returns_result = await db.execute(
+        text("""
+            SELECT supplier_return.id, supplier_return.receipt_id,
+                   receipt.receipt_number, supplier_return.return_reference,
+                   supplier_return.supplier_credit_note, supplier_return.reason,
+                   supplier_return.total_amount, supplier_return.returned_at
+              FROM supplier_returns AS supplier_return
+              JOIN purchase_receipts AS receipt
+                ON receipt.id = supplier_return.receipt_id
+               AND receipt.organization_id = supplier_return.organization_id
+             WHERE supplier_return.organization_id = :organization_id
+               AND supplier_return.supplier_id = :supplier_id
+             ORDER BY supplier_return.returned_at DESC, supplier_return.id DESC
+        """),
+        {"organization_id": organization_id, "supplier_id": supplier_id},
+    )
+    returns = [
+        SupplierStatementReturn(**dict(row))
+        for row in returns_result.mappings().all()
+    ]
 
     payments_result = await db.execute(
         text("""
@@ -238,9 +275,11 @@ async def get_supplier_statement(
         code=supplier["code"],
         legal_name=supplier["legal_name"],
         total_receipts=money(total_receipts),
+        total_returns=money(total_returns),
         total_paid=money(total_paid),
-        outstanding_amount=money(total_receipts - total_paid),
+        outstanding_amount=money(total_receipts - total_returns - total_paid),
         receipts=receipts,
+        returns=returns,
         payments=payments,
     )
 
