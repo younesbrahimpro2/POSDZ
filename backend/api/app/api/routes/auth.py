@@ -67,7 +67,7 @@ def _set_auth_cookies(response: Response, refresh_token: str, csrf_token: str) -
         httponly=False,
         secure=settings.secure_cookies,
         samesite="strict",
-        path=COOKIE_PATH,
+        path="/",
     )
 
 
@@ -81,7 +81,7 @@ def _clear_auth_cookies(response: Response) -> None:
     )
     response.delete_cookie(
         key=CSRF_COOKIE,
-        path=COOKIE_PATH,
+        path="/",
         secure=settings.secure_cookies,
         httponly=False,
         samesite="strict",
