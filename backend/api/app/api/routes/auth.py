@@ -155,7 +155,7 @@ async def register_organization(payload: OrganizationRegistrationRequest, db: Db
 
     try:
         async with db.begin():
-            await set_tenant_context(db, organization_id)
+            await set_tenant_context(db, organization_id, owner_user_id)
 
             await db.execute(
                 text("""
@@ -259,6 +259,7 @@ async def register_organization(payload: OrganizationRegistrationRequest, db: Db
 async def login(payload: LoginRequest, response: Response, db: DbSession):
     _ensure_auth_configured()
 
+    await set_tenant_context(db, payload.organization_id)
     result = await db.execute(
         text("""
             SELECT id, email, full_name, password_hash, is_active
@@ -281,7 +282,6 @@ async def login(payload: LoginRequest, response: Response, db: DbSession):
             detail="Invalid email, password or organisation",
         )
 
-    await set_tenant_context(db, payload.organization_id)
     membership_result = await db.execute(
         text("""
             SELECT m.role, o.legal_name AS organization_name
@@ -365,7 +365,7 @@ async def refresh_session(request: Request, response: Response, db: DbSession):
     user_id = UUID(claims["sub"])
     organization_id = UUID(claims["org"])
     session_id = UUID(claims["sid"])
-    await set_tenant_context(db, organization_id)
+    await set_tenant_context(db, organization_id, user_id)
 
     result = await db.execute(
         text("""
@@ -472,7 +472,7 @@ async def logout(request: Request, response: Response, db: DbSession):
         organization_id = UUID(claims["org"])
         session_id = UUID(claims["sid"])
         user_id = UUID(claims["sub"])
-        await set_tenant_context(db, organization_id)
+        await set_tenant_context(db, organization_id, user_id)
         await db.execute(
             text("""
                 UPDATE user_sessions
