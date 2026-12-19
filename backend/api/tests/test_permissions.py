@@ -55,6 +55,25 @@ async def test_cashier_can_operate_sessions_but_cannot_create_registers() -> Non
 
 
 @pytest.mark.asyncio
+async def test_manager_and_accountant_can_settle_supplier_balances() -> None:
+    permission = require_permission("purchases:settle")
+
+    manager = make_principal("manager")
+    accountant = make_principal("accountant")
+
+    assert await permission(manager) == manager
+    assert await permission(accountant) == accountant
+
+
+@pytest.mark.asyncio
+async def test_stock_manager_cannot_settle_supplier_balances() -> None:
+    with pytest.raises(HTTPException) as error:
+        await require_permission("purchases:settle")(make_principal("stock_manager"))
+
+    assert error.value.status_code == 403
+
+
+@pytest.mark.asyncio
 async def test_stock_manager_can_read_organisation_branches() -> None:
     principal = make_principal("stock_manager")
     dependency = require_permission("organization:read")
