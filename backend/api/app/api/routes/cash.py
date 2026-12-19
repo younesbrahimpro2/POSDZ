@@ -472,7 +472,10 @@ async def create_cash_movement(
     if payload.movement_type in {"cash_out", "cash_drop"}:
         available = await _expected_cash_balance(db, principal.organization_id, session_id)
         if payload.amount > available:
-            raise HTTPException(status_code=409, detail="Cash movement exceeds the available register balance")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cash movement exceeds the available register balance",
+            )
 
     movement_id = uuid4()
     try:
