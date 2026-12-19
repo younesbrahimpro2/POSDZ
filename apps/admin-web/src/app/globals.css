@@ -300,3 +300,94 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   .products-search { gap:7px; padding:0 8px; }
   .products-search button { padding:0 9px; }
 }
+
+
+/* Cash register and cashier session workspace */
+.cash-workspace { display:grid; gap:17px; min-width:0; }
+.cash-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; }
+.cash-heading h1 { margin:0; color:var(--ink); font-size:clamp(22px,2.5vw,29px); font-weight:850; letter-spacing:-.04em; }
+.cash-heading p { margin:5px 0 0; color:var(--muted); font-size:12px; }
+.cash-section-title { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:5px; }
+.cash-section-title h2 { margin:0; color:var(--ink); font-size:15px; font-weight:800; }
+.cash-section-title > span { color:var(--muted); font-size:11px; }
+.cash-form-panel {
+  display:grid; gap:14px; padding:18px; border:1px solid var(--line);
+  border-radius:17px; background:white; box-shadow:0 3px 14px rgba(23,43,42,.025);
+}
+.cash-open-form { border-color:#d7e4db; }
+.cash-form-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.cash-form-grid label { display:grid; gap:6px; color:var(--ink); font-size:11px; font-weight:750; }
+.cash-form-grid input, .cash-form-grid select {
+  min-width:0; min-height:42px; padding:0 11px;
+  border:1px solid #dce4de; border-radius:10px;
+  outline:0; background:white; color:var(--text); font-size:12px;
+}
+.cash-form-grid input:focus, .cash-form-grid select:focus,
+.cash-inline-form input:focus, .cash-inline-form select:focus {
+  border-color:var(--teal); box-shadow:0 0 0 3px rgba(36,123,105,.11);
+}
+.cash-hint { margin:0; color:var(--muted); font-size:11px; }
+.cash-register-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:11px; }
+.cash-register-card {
+  display:flex; align-items:center; gap:11px; min-width:0; padding:14px;
+  border:1px solid var(--line); border-radius:14px; background:white;
+  color:var(--text); text-align:start; transition:border-color .15s ease,background .15s ease;
+}
+.cash-register-card:hover, .cash-register-card.selected {
+  border-color:#a9c9b4; background:#f8fbf8;
+}
+.cash-card-icon {
+  display:grid; place-items:center; width:38px; height:38px; flex:0 0 auto;
+  border-radius:12px; background:var(--mint); color:var(--forest);
+}
+.cash-register-card span:nth-child(2) { display:grid; gap:2px; flex:1; min-width:0; }
+.cash-register-card strong { overflow:hidden; color:var(--ink); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.cash-register-card small { color:var(--muted); font-size:10px; }
+.cash-register-card > svg { color:var(--forest); flex:0 0 auto; }
+.cash-session-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
+.cash-session-card {
+  display:grid; gap:13px; min-width:0; padding:17px;
+  border:1px solid var(--line); border-radius:17px; background:white;
+  box-shadow:0 3px 14px rgba(23,43,42,.025);
+}
+.cash-session-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.cash-session-head > div { display:grid; gap:3px; min-width:0; }
+.cash-session-head strong { color:var(--ink); font-size:14px; font-weight:800; }
+.cash-session-head small { color:var(--muted); font-size:10px; }
+.cash-session-status { padding:4px 8px; border-radius:8px; background:#edf6f0; color:#2c6948; font-size:10px; font-weight:750; white-space:nowrap; }
+.cash-balance {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:14px; border:1px solid #dce9df; border-radius:13px; background:#f7faf7;
+}
+.cash-balance span { color:var(--muted); font-size:11px; }
+.cash-balance strong { color:var(--forest); font-size:18px; font-weight:850; font-variant-numeric:tabular-nums; }
+.cash-inline-form { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding-top:13px; border-top:1px solid #edf0ed; }
+.cash-inline-form h3 { grid-column:1/-1; margin:0 0 2px; color:var(--ink); font-size:12px; font-weight:800; }
+.cash-inline-form input, .cash-inline-form select {
+  min-width:0; min-height:39px; padding:0 10px;
+  border:1px solid #dce4de; border-radius:9px; outline:0;
+  background:white; color:var(--text); font-size:11px;
+}
+.cash-action-button { min-height:39px; padding:0 10px; }
+.cash-close-form { grid-template-columns:1fr 1fr; }
+.cash-close-button { min-height:39px; padding:0 10px; font-size:11px; }
+.cash-empty {
+  display:grid; place-items:center; gap:8px; min-height:120px; padding:22px;
+  border:1px dashed #cdd8d0; border-radius:15px; background:rgba(255,255,255,.65);
+  color:var(--muted); font-size:12px; text-align:center;
+}
+.cash-empty strong { color:var(--ink); font-size:12px; }
+
+@media (max-width: 900px) {
+  .cash-register-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cash-session-grid { grid-template-columns:1fr; }
+}
+@media (max-width: 560px) {
+  .cash-heading { align-items:flex-start; }
+  .cash-form-grid { grid-template-columns:1fr; }
+  .cash-register-grid { grid-template-columns:1fr; }
+  .cash-form-panel, .cash-session-card { padding:14px; }
+  .cash-inline-form { grid-template-columns:1fr; }
+  .cash-inline-form h3 { grid-column:auto; }
+  .cash-close-form { grid-template-columns:1fr; }
+}
