@@ -108,3 +108,23 @@ def test_payment_rejects_binary_float_values() -> None:
             amount=10.00,
             allocations=[{"receipt_id": RECEIPT_A, "amount": "10.00"}],
         )
+
+
+def test_supplier_credit_balance_limits_future_payments_across_receipts() -> None:
+    from app.api.routes.supplier_payments import _supplier_total_outstanding
+
+    assert _supplier_total_outstanding(
+        Decimal("250.00"),
+        Decimal("75.00"),
+        Decimal("100.00"),
+    ) == Decimal("75.00")
+
+
+def test_supplier_credit_after_paid_invoice_blocks_new_payment() -> None:
+    from app.api.routes.supplier_payments import _supplier_total_outstanding
+
+    assert _supplier_total_outstanding(
+        Decimal("100.00"),
+        Decimal("20.00"),
+        Decimal("100.00"),
+    ) == Decimal("-20.00")
