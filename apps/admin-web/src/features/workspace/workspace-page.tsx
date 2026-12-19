@@ -3,9 +3,11 @@
 import {
   Activity, BarChart3, Boxes, Building2, Calculator, ChevronDown,
   CircleHelp, CreditCard, Globe2, LayoutDashboard, Menu, Package,
-  Search, Settings, ShoppingCart, Truck, X, type LucideIcon,
+  Search, Settings, ShoppingCart, Truck, X, LogOut, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useAuth } from "@/features/auth/auth-provider";
+import { ProductsPage } from "@/features/catalogue/products-page";
 import ar from "@/i18n/messages/ar.json";
 import fr from "@/i18n/messages/fr.json";
 import en from "@/i18n/messages/en.json";
