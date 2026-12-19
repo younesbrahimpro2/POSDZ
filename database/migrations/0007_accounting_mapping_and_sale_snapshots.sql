@@ -49,7 +49,6 @@ CREATE TABLE organization_accounting_mappings (
 );
 
 ALTER TABLE organization_accounting_mappings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE organization_accounting_mappings FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_scope ON organization_accounting_mappings
     USING (organization_id = NULLIF(current_setting('app.organization_id', true), '')::UUID)
     WITH CHECK (organization_id = NULLIF(current_setting('app.organization_id', true), '')::UUID);
