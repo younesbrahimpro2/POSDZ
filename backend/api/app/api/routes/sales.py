@@ -488,7 +488,10 @@ async def checkout_sale(
         ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="The organisation sale accounting map references an invalid or inactive account",
+                detail=(
+                    "The organisation sale accounting map references an invalid "
+                    "or inactive account"
+                ),
             )
 
     period_result = await db.execute(
