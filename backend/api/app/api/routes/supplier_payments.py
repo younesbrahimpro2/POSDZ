@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api import dependencies
 from app.core.database import get_db
 from app.domain.money import money
+from app.api.routes.cash import _expected_cash_balance
 from app.schemas.supplier_payments import (
     SupplierPaymentAllocationResponse,
     SupplierPaymentCreateRequest,
@@ -467,43 +468,11 @@ async def create_supplier_payment(
                     detail="Cash session and supplier payment must belong to the same branch",
                 )
 
-            available_result = await db.execute(
-                text("""
-                    SELECT session.opening_amount
-                        + COALESCE((
-                            SELECT SUM(payment.amount)
-                              FROM payments AS payment
-                              JOIN sales AS sale
-                                ON sale.id = payment.sale_id
-                               AND sale.organization_id = payment.organization_id
-                             WHERE payment.organization_id = :organization_id
-                               AND sale.cash_session_id = session.id
-                               AND payment.method = 'cash'
-                               AND payment.state = 'captured'
-                        ), 0)
-                        + COALESCE((
-                            SELECT SUM(
-                                CASE movement.movement_type
-                                    WHEN 'cash_in' THEN movement.amount
-                                    WHEN 'float' THEN movement.amount
-                                    WHEN 'cash_out' THEN -movement.amount
-                                    WHEN 'cash_drop' THEN -movement.amount
-                                END
-                            )
-                              FROM cash_movements AS movement
-                             WHERE movement.organization_id = :organization_id
-                               AND movement.cash_session_id = session.id
-                        ), 0) AS available_cash
-                      FROM cash_sessions AS session
-                     WHERE session.id = :cash_session_id
-                       AND session.organization_id = :organization_id
-                """),
-                {
-                    "organization_id": organization_id,
-                    "cash_session_id": payload.cash_session_id,
-                },
+            available_cash = await _expected_cash_balance(
+                db,
+                organization_id,
+                payload.cash_session_id,
             )
-            available_cash = Decimal(available_result.scalar_one())
             if payload.amount > available_cash:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
