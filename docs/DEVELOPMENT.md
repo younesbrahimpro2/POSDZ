@@ -22,6 +22,9 @@ Apply migrations in order as POSTGRES_USER (the migration/owner account), not as
 psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f database/migrations/0001_core_schema.sql
 psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f database/migrations/0002_identity_sessions.sql
 psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f database/migrations/0003_runtime_role_and_user_rls.sql
+psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f database/migrations/0004_product_price_history.sql
+psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f database/migrations/0005_cash_session_integrity.sql
+psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f database/migrations/0006_stock_policy.sql
 ```
 The API connects through DATABASE_URL as posdz_app. Do not grant that role table ownership, SUPERUSER or BYPASSRLS.
 
@@ -37,7 +40,16 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ## Web
 At repo root run `pnpm install` then `pnpm --filter @posdz/admin-web dev`. Open http://localhost:3000.
 
-## Authentication endpoints currently implemented
+## Inventory endpoints currently implemented
+- GET /api/v1/branches — list branches available to the signed-in organisation.
+- GET/POST /api/v1/inventory/warehouses — list/create warehouses.
+- GET /api/v1/inventory/balances — current balances derived from the append-only movement ledger.
+- GET /api/v1/inventory/movements — recent inventory movement history.
+- POST /api/v1/inventory/adjustments — record a reasoned, idempotent stock count adjustment. Requires `Idempotency-Key`; negative stock is rejected by default.
+
+The inventory adjustment API serializes adjustments for the same product using a row lock. It does not yet implement purchase receipts, stock transfers or stock decrement from a completed sale.
+
+## Authentication and operations endpoints currently implemented
 - POST /api/v1/auth/organizations — atomic organisation, first branch, owner account and audit/outbox creation.
 - GET/POST /api/v1/cash/registers — list or create cash registers.
 - GET /api/v1/cash/sessions/open — list active cashier sessions.
@@ -59,4 +71,4 @@ Keep the access token in application memory. Refresh uses the HttpOnly cookie an
 - From backend/api: `uv run pytest`
 
 ## Current limitations
-Product CRUD, inventory workflows, the complete checkout and payment lifecycle, accounting posting, cloud synchronisation, TPE connectors and desktop packaging are not yet implemented. This is an evolving development foundation, not a production-ready retail system.
+The first warehouse and stock-adjustment workflows are implemented. Purchase receipts, transfers, sale-linked stock decrements, the complete checkout/payment lifecycle, accounting posting, cloud synchronisation, TPE connectors and desktop packaging are not yet implemented. This is an evolving development foundation, not a production-ready retail system.
