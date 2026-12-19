@@ -105,15 +105,6 @@ function decimalToCents(value: string): bigint {
   return negative ? -cents : cents;
 }
 
-function minorToDecimal(cents: bigint): string {
-  const negative = cents < 0n;
-  const absolute = negative ? -cents : cents;
-  return (negative ? "-" : "")
-    + (absolute / 100n).toString()
-    + "."
-    + (absolute % 100n).toString().padStart(2, "0");
-}
-
 function formatDzd(value: string, locale: Locale): string {
   const cents = decimalToCents(value);
   const negative = cents < 0n;
