@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Boxes, Plus, RefreshCw, Warehouse as WarehouseIcon } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-provider";
+import { StockTransfersPanel } from "@/features/inventory/stock-transfers-panel";
 
 type Locale = "ar" | "fr" | "en";
 type Branch = { id: string; code: string; name: string; is_active: boolean };
@@ -139,7 +140,6 @@ export function InventoryPage({ locale }: Props) {
   const [unitCost, setUnitCost] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const warehouseRequestKey = useRef<string | null>(null);
   const adjustmentRequestKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -334,6 +334,8 @@ export function InventoryPage({ locale }: Props) {
           ))}
         </div>
       )}
+
+      <StockTransfersPanel locale={locale} canWrite={canWrite} />
 
       <div className="inventory-section-heading">
         <h2>{t.balances}</h2>
