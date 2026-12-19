@@ -5,13 +5,16 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-posdz}
-      POSTGRES_USER: ${POSTGRES_USER:-posdz}
+      POSTGRES_USER: ${POSTGRES_USER:-posdz_owner}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSDZ_APP_USER: ${POSDZ_APP_USER:-posdz_app}
+      POSDZ_APP_PASSWORD: ${POSDZ_APP_PASSWORD:?Set POSDZ_APP_PASSWORD in .env}
       TZ: Africa/Algiers
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - posdz_postgres_data:/var/lib/postgresql/data
+      - ./docker/init/001-create-app-role.sh:/docker-entrypoint-initdb.d/001-create-app-role.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
