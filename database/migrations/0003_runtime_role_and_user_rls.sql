@@ -27,7 +27,6 @@ CREATE POLICY user_organization_scope ON users
         )
     );
 
-GRANT CONNECT ON DATABASE posdz TO posdz_app;
 GRANT USAGE ON SCHEMA public TO posdz_app;
 
 GRANT SELECT, INSERT, UPDATE ON
