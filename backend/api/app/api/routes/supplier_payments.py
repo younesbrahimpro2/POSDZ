@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import Principal, ROLE_PERMISSIONS, require_permission
+from app.api.dependencies import Principal, require_permission, ROLE_PERMISSIONS
 from app.core.database import get_db
 from app.domain.money import money
 from app.schemas.supplier_payments import (
@@ -256,7 +256,11 @@ async def create_supplier_payment(
 ):
     organization_id = principal.organization_id
     permissions = ROLE_PERMISSIONS.get(principal.role, frozenset())
-    if payload.payment_method == "cash" and "*" not in permissions and "cash:write" not in permissions:
+    if (
+        payload.payment_method == "cash"
+        and "*" not in permissions
+        and "cash:write" not in permissions
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Cash supplier payments require cash-session permission",
@@ -358,7 +362,10 @@ async def create_supplier_payment(
             if allocation > outstanding:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail=f"Allocation exceeds the outstanding balance for receipt {receipt['receipt_number']}",
+                    detail=(
+                        "Allocation exceeds the outstanding balance for receipt "
+                        f"{receipt['receipt_number']}"
+                    ),
                 )
 
         mapping_result = await db.execute(
@@ -378,7 +385,11 @@ async def create_supplier_payment(
                 if payload.payment_method == "cash"
                 else mapping["bank_transfer_account_id"]
             )
-        if mapping is None or mapping["accounts_payable_account_id"] is None or asset_account_id is None:
+        if (
+            mapping is None
+            or mapping["accounts_payable_account_id"] is None
+            or asset_account_id is None
+        ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Configure accounts payable and the selected settlement account first",
@@ -414,7 +425,10 @@ async def create_supplier_payment(
             ):
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail="A settlement account must be active and postable with the correct class",
+                    detail=(
+                        "A settlement account must be active and postable "
+                        "with the correct class"
+                    ),
                 )
 
         cash_session_id = None
