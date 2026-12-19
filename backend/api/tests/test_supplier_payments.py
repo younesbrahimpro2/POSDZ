@@ -5,7 +5,6 @@ from pydantic import ValidationError
 
 from app.schemas.supplier_payments import SupplierPaymentCreateRequest
 
-
 BRANCH_ID = "11111111-1111-4111-8111-111111111112"
 SESSION_ID = "11111111-1111-4111-8111-111111111113"
 RECEIPT_A = "11111111-1111-4111-8111-111111111116"
