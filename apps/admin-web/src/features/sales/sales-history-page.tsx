@@ -96,8 +96,22 @@ const messages: Record<Locale, Record<string, string>> = {
 };
 
 function decimalToCents(value: string): bigint {
-  const [whole = "0", fraction = ""] = value.split(".");
-  return BigInt(whole || "0") * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2) || "0");
+  const trimmed = value.trim();
+  const negative = trimmed.startsWith("-");
+  const unsigned = negative ? trimmed.slice(1) : trimmed;
+  const [whole = "0", fraction = ""] = unsigned.split(".");
+  const cents = BigInt(whole || "0") * 100n
+    + BigInt(fraction.padEnd(2, "0").slice(0, 2) || "0");
+  return negative ? -cents : cents;
+}
+
+function minorToDecimal(cents: bigint): string {
+  const negative = cents < 0n;
+  const absolute = negative ? -cents : cents;
+  return (negative ? "-" : "")
+    + (absolute / 100n).toString()
+    + "."
+    + (absolute % 100n).toString().padStart(2, "0");
 }
 
 function formatDzd(value: string, locale: Locale): string {
