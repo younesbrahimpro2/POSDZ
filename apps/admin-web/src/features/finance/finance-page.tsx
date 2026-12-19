@@ -33,6 +33,8 @@ type Mapping = {
   output_tax_account_id: string | null;
   inventory_account_id: string;
   cost_of_goods_sold_account_id: string;
+  accounts_payable_account_id: string | null;
+  input_tax_account_id: string | null;
 };
 
 const messages: Record<Locale, Record<string, string>> = {
@@ -45,10 +47,11 @@ const messages: Record<Locale, Record<string, string>> = {
     accountName: "اسم الحساب", accountClass: "تصنيف الحساب",
     asset: "أصل", liability: "خصوم", equity: "حقوق الملكية",
     income: "إيراد", expense: "مصروف", saveAccount: "حفظ الحساب",
-    mapping: "ربط حسابات البيع", cash: "حساب النقدية",
+    mapping: "ربط حسابات البيع والمشتريات", cash: "حساب النقدية",
     bank: "حساب التحويل البنكي", tpe: "حساب تسوية TPE",
     revenue: "حساب الإيرادات", outputTax: "حساب TVA المستحقة",
     inventory: "حساب المخزون", cogs: "حساب تكلفة البضاعة المباعة",
+    payables: "حساب الموردين المستحق", inputTax: "حساب TVA القابلة للاسترجاع",
     optionalNone: "غير محدد", saveMapping: "حفظ الربط المحاسبي",
     taxRules: "قواعد الضريبة", taxCode: "رمز الضريبة", taxLabel: "وصف الضريبة",
     taxRate: "النسبة (مثال 0.19)", validFrom: "تاريخ السريان",
@@ -69,10 +72,11 @@ const messages: Record<Locale, Record<string, string>> = {
     accountName: "Intitulé", accountClass: "Classe",
     asset: "Actif", liability: "Passif", equity: "Capitaux propres",
     income: "Produit", expense: "Charge", saveAccount: "Enregistrer le compte",
-    mapping: "Comptes de vente", cash: "Compte de caisse",
+    mapping: "Comptes de vente et achats", cash: "Compte de caisse",
     bank: "Compte de virement", tpe: "Compte de compensation TPE",
     revenue: "Compte de ventes", outputTax: "TVA collectée",
     inventory: "Compte de stock", cogs: "Coût des marchandises vendues",
+    payables: "Compte fournisseurs", inputTax: "TVA déductible",
     optionalNone: "Non défini", saveMapping: "Enregistrer le paramétrage",
     taxRules: "Règles fiscales", taxCode: "Code taxe", taxLabel: "Libellé",
     taxRate: "Taux (ex. 0.19)", validFrom: "Date de début",
@@ -93,10 +97,11 @@ const messages: Record<Locale, Record<string, string>> = {
     accountName: "Account name", accountClass: "Account class",
     asset: "Asset", liability: "Liability", equity: "Equity",
     income: "Income", expense: "Expense", saveAccount: "Save account",
-    mapping: "Sale posting map", cash: "Cash account",
+    mapping: "Sales and purchasing posting map", cash: "Cash account",
     bank: "Bank transfer account", tpe: "TPE clearing account",
     revenue: "Sales revenue account", outputTax: "Output VAT payable",
     inventory: "Inventory account", cogs: "Cost of goods sold account",
+    payables: "Accounts payable", inputTax: "Input tax receivable",
     optionalNone: "Not configured", saveMapping: "Save accounting map",
     taxRules: "Tax rules", taxCode: "Tax code", taxLabel: "Tax label",
     taxRate: "Rate (e.g. 0.19)", validFrom: "Effective from",
@@ -145,6 +150,8 @@ export function FinancePage({ locale }: Props) {
     output_tax_account_id: "",
     inventory_account_id: "",
     cost_of_goods_sold_account_id: "",
+    accounts_payable_account_id: "",
+    input_tax_account_id: "",
   });
 
   useEffect(() => {
@@ -181,6 +188,8 @@ export function FinancePage({ locale }: Props) {
             output_tax_account_id: mappingData.output_tax_account_id ?? "",
             inventory_account_id: mappingData.inventory_account_id,
             cost_of_goods_sold_account_id: mappingData.cost_of_goods_sold_account_id,
+            accounts_payable_account_id: mappingData.accounts_payable_account_id ?? "",
+            input_tax_account_id: mappingData.input_tax_account_id ?? "",
           });
         }
         setError("");
@@ -252,6 +261,8 @@ export function FinancePage({ locale }: Props) {
         body: JSON.stringify({
           ...mappingValues,
           output_tax_account_id: mappingValues.output_tax_account_id || null,
+          accounts_payable_account_id: mappingValues.accounts_payable_account_id || null,
+          input_tax_account_id: mappingValues.input_tax_account_id || null,
         }),
       });
       if (!response.ok) {
@@ -350,6 +361,8 @@ export function FinancePage({ locale }: Props) {
     { key: "output_tax_account_id", label: t.outputTax, className: "liability", optional: true },
     { key: "inventory_account_id", label: t.inventory, className: "asset" },
     { key: "cost_of_goods_sold_account_id", label: t.cogs, className: "expense" },
+    { key: "accounts_payable_account_id", label: t.payables, className: "liability", optional: true },
+    { key: "input_tax_account_id", label: t.inputTax, className: "asset", optional: true },
   ];
 
   return (
