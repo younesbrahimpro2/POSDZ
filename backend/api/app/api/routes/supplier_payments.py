@@ -161,7 +161,10 @@ async def _payment_detail(
 async def get_supplier_statement(
     supplier_id: UUID,
     db: DbSession,
-    principal: Annotated[dependencies.Principal, Depends(dependencies.require_permission("purchases:read"))],
+    principal: Annotated[
+        dependencies.Principal,
+        Depends(dependencies.require_permission("purchases:read")),
+    ],
 ):
     organization_id = principal.organization_id
     supplier_result = await db.execute(
