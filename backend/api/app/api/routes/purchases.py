@@ -642,7 +642,10 @@ async def cancel_purchase_order(
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Purchase order could not be cancelled because it conflicts with related records",
+            detail=(
+                "Purchase order could not be cancelled because it conflicts "
+                "with related records"
+            ),
         ) from exc
     return await _purchase_detail(db, organization_id, purchase_id)
 
