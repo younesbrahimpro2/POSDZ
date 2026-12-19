@@ -1,9 +1,19 @@
+from collections.abc import AsyncIterator
+from uuid import UUID
+
+from fastapi import HTTPException, status
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from app.core.config import settings
 
 engine: AsyncEngine | None = None
+session_factory: async_sessionmaker[AsyncSession] | None = None
 
 if settings.database_url:
     engine = create_async_engine(
@@ -12,6 +22,28 @@ if settings.database_url:
         pool_size=5,
         max_overflow=10,
         pool_timeout=30,
+    )
+    session_factory = async_sessionmaker(
+        engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+
+
+async def get_db() -> AsyncIterator[AsyncSession]:
+    if session_factory is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database is not configured",
+        )
+    async with session_factory() as session:
+        yield session
+
+
+async def set_tenant_context(session: AsyncSession, organization_id: UUID) -> None:
+    await session.execute(
+        text("SELECT set_config('app.organization_id', :organization_id, true)"),
+        {"organization_id": str(organization_id)},
     )
 
 
