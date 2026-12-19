@@ -30,6 +30,10 @@ BEGIN
         RAISE EXCEPTION 'RLS did not isolate cash sessions';
     END IF;
 
+    IF (SELECT count(*) FROM warehouses) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate warehouses';
+    END IF;
+
     IF EXISTS (
         SELECT 1 FROM memberships
          WHERE organization_id <> '11111111-1111-4111-8111-111111111111'
@@ -38,6 +42,65 @@ BEGIN
     END IF;
 END;
 $$;
+
+INSERT INTO inventory_movements (
+    organization_id, product_id, warehouse_id, movement_type, quantity_delta,
+    unit_cost, source_type, source_id, idempotency_key, created_by, reason, balance_after
+)
+VALUES (
+    '11111111-1111-4111-8111-111111111111',
+    '11111111-1111-4111-8111-111111111114',
+    '11111111-1111-4111-8111-111111111117',
+    'count_adjustment', 4.250, 12.5000, 'manual_adjustment',
+    '11111111-1111-4111-8111-111111111118',
+    'rls-smoke-stock-adjust-a',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'Initial physical count', 4.250
+);
+
+DO $
+BEGIN
+    IF (SELECT count(*) FROM inventory_movements) <> 1 THEN
+        RAISE EXCEPTION 'Stock adjustment was not recorded';
+    END IF;
+
+    IF (
+        SELECT quantity_on_hand FROM inventory_balances
+         WHERE product_id = '11111111-1111-4111-8111-111111111114'
+           AND warehouse_id = '11111111-1111-4111-8111-111111111117'
+    ) <> 4.250 THEN
+        RAISE EXCEPTION 'Inventory ledger balance did not reconcile';
+    END IF;
+
+    BEGIN
+        INSERT INTO inventory_movements (
+            organization_id, product_id, warehouse_id, movement_type, quantity_delta,
+            source_type, source_id, idempotency_key, reason, balance_after
+        )
+        VALUES (
+            '11111111-1111-4111-8111-111111111111',
+            '11111111-1111-4111-8111-111111111114',
+            '11111111-1111-4111-8111-111111111117',
+            'count_adjustment', 4.250, 'manual_adjustment',
+            '11111111-1111-4111-8111-111111111119',
+            'rls-smoke-stock-adjust-a',
+            'Duplicate adjustment', 8.500
+        );
+        RAISE EXCEPTION 'Duplicate stock idempotency key should have been rejected';
+    EXCEPTION WHEN unique_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        UPDATE inventory_movements
+           SET reason = 'Should not be allowed'
+         WHERE idempotency_key = 'rls-smoke-stock-adjust-a';
+        RAISE EXCEPTION 'Inventory history mutation should have been rejected';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$;
 
 INSERT INTO cash_movements (
     organization_id, cash_session_id, movement_type, amount, reason,
