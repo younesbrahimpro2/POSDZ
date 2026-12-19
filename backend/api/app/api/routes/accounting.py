@@ -431,6 +431,16 @@ async def create_accounting_period(
     db: DbSession,
     principal: Annotated[Principal, Depends(require_permission("finance:write"))],
 ):
+    # Serialise period creation per organisation to prevent concurrent overlap races.
+    await db.execute(
+        text("""
+            SELECT id FROM organizations
+             WHERE id = :organization_id
+             FOR UPDATE
+        """),
+        {"organization_id": principal.organization_id},
+    )
+
     overlap = await db.execute(
         text("""
             SELECT id
