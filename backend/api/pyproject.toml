@@ -19,6 +19,9 @@ dev = [
   "ruff>=0.14,<1"
 ]
 
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
