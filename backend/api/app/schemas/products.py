@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain.money import money
 
@@ -70,6 +70,13 @@ class ProductUpdateRequest(BaseModel):
     @classmethod
     def normalise_money(cls, value: Decimal | None) -> Decimal | None:
         return money(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def reject_null_for_non_nullable_fields(self):
+        for field_name in ("sku", "name", "unit_code", "selling_price", "is_active"):
+            if field_name in self.model_fields_set and getattr(self, field_name) is None:
+                raise ValueError(f"{field_name} cannot be null")
+        return self
 
 
 class ProductResponse(BaseModel):
