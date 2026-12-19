@@ -10,7 +10,9 @@ Secure sessions, organisation setup, memberships/RBAC, branches and devices, ten
 Products/categories/barcodes/price snapshots, cash session, sale draft, tax/discount calculation, payment record, receipt, atomic stock/accounting/outbox writes, browser E2E and idempotency/concurrency tests.
 
 ## Phase 3 — stock and purchasing
-Warehouses, immutable stock ledger movements, opening stock/count adjustments, receipts, transfers, returns, suppliers, purchase orders and valuation.
+**Implemented:** Warehouses, immutable stock ledger movements, opening stock/count adjustments, supplier directory, idempotent purchase orders, order confirmation, partial/full receipts, immutable receipt snapshots, payable/input-tax account mapping, balanced payable journal posting and tenant-isolation smoke fixtures.
+
+**Next:** Supplier payments/settlement and reconciliation, stock transfers, customer/supplier returns, purchase valuation review and inventory costing controls.
 
 ## Phase 4 — accounting
 Chart templates, opening balances, accounting periods, journals, general ledger, trial balance, statements and accountant-reviewed tax reports.
