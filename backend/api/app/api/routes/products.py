@@ -191,14 +191,20 @@ async def update_product(
 ):
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="No fields supplied")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="No fields supplied",
+        )
 
     allowed_columns = {
         "sku", "barcode", "name", "description", "unit_code", "category_id",
         "tax_rule_id", "selling_price", "cost_price", "is_active",
     }
     if not set(changes).issubset(allowed_columns):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid fields")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid fields",
+        )
 
     assignments = [f"{column} = :{column}" for column in changes]
     assignments.append("updated_at = now()")
