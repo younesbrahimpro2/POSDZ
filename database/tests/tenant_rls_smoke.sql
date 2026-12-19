@@ -209,4 +209,200 @@ BEGIN
     END;
 END;
 $$;
+
+-- Complete one sale and prove its linked financial/stock records become immutable.
+INSERT INTO accounting_periods (
+    id, organization_id, name, starts_on, ends_on
+)
+VALUES (
+    '11111111-1111-4111-8111-111111114001',
+    '11111111-1111-4111-8111-111111111111',
+    'RLS smoke period',
+    DATE '2026-01-01',
+    DATE '2027-12-31'
+);
+
+INSERT INTO journal_entries (
+    id, organization_id, branch_id, accounting_period_id, entry_number,
+    entry_date, source_type, source_id, description, currency_code, status, created_by
+)
+VALUES (
+    '11111111-1111-4111-8111-111111114002',
+    '11111111-1111-4111-8111-111111111111',
+    '11111111-1111-4111-8111-111111111112',
+    '11111111-1111-4111-8111-111111114001',
+    'SMOKE-JRN-0001',
+    CURRENT_DATE,
+    'sale',
+    '11111111-1111-4111-8111-111111114003',
+    'RLS smoke completed sale',
+    'DZD',
+    'draft',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+);
+
+INSERT INTO sales (
+    id, organization_id, branch_id, cash_session_id, warehouse_id,
+    receipt_number, status, currency_code, subtotal, discount_total, tax_total,
+    total_amount, total_cost, idempotency_key, request_fingerprint,
+    created_by, journal_entry_id
+)
+VALUES (
+    '11111111-1111-4111-8111-111111114003',
+    '11111111-1111-4111-8111-111111111111',
+    '11111111-1111-4111-8111-111111111112',
+    '11111111-1111-4111-8111-111111111116',
+    '11111111-1111-4111-8111-111111111117',
+    'MAIN-00000001',
+    'draft',
+    'DZD',
+    100.00,
+    0.00,
+    0.00,
+    100.00,
+    50.00,
+    'rls-smoke-sale-a',
+    repeat('a', 64),
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    '11111111-1111-4111-8111-111111114002'
+);
+
+INSERT INTO sale_items (
+    organization_id, sale_id, product_id, warehouse_id,
+    sku_snapshot, name_snapshot, unit_code_snapshot, quantity,
+    unit_price, discount_amount, tax_rate_snapshot, tax_code_snapshot,
+    tax_amount, unit_cost_snapshot, line_total
+)
+VALUES (
+    '11111111-1111-4111-8111-111111111111',
+    '11111111-1111-4111-8111-111111114003',
+    '11111111-1111-4111-8111-111111111114',
+    '11111111-1111-4111-8111-111111111117',
+    'RLS-A-1',
+    'Product A',
+    'unit',
+    1.000,
+    100.00,
+    0.00,
+    0.000000,
+    NULL,
+    0.00,
+    50.0000,
+    100.00
+);
+
+INSERT INTO payments (
+    organization_id, sale_id, method, state, amount, currency_code,
+    idempotency_key, confirmation_mode, confirmed_by
+)
+VALUES (
+    '11111111-1111-4111-8111-111111111111',
+    '11111111-1111-4111-8111-111111114003',
+    'cash',
+    'captured',
+    100.00,
+    'DZD',
+    'rls-smoke-sale-a-payment-1',
+    'manual',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+);
+
+INSERT INTO inventory_movements (
+    organization_id, product_id, warehouse_id, movement_type,
+    quantity_delta, unit_cost, source_type, source_id, idempotency_key,
+    created_by, reason, balance_after
+)
+VALUES (
+    '11111111-1111-4111-8111-111111111111',
+    '11111111-1111-4111-8111-111111111114',
+    '11111111-1111-4111-8111-111111111117',
+    'sale',
+    -1.000,
+    50.0000,
+    'sale',
+    '11111111-1111-4111-8111-111111114003',
+    'rls-smoke-sale-a-stock-1',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'RLS smoke sale',
+    3.250
+);
+
+INSERT INTO journal_lines (
+    organization_id, journal_entry_id, account_id, line_number, memo, debit, credit
+)
+VALUES
+    (
+        '11111111-1111-4111-8111-111111111111',
+        '11111111-1111-4111-8111-111111114002',
+        '11111111-1111-4111-8111-111111112001',
+        1,
+        'Cash received',
+        100.00,
+        0.00
+    ),
+    (
+        '11111111-1111-4111-8111-111111111111',
+        '11111111-1111-4111-8111-111111114002',
+        '11111111-1111-4111-8111-111111112004',
+        2,
+        'Sales revenue',
+        0.00,
+        100.00
+    );
+
+UPDATE journal_entries
+   SET status = 'posted',
+       posted_by = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+       posted_at = now()
+ WHERE id = '11111111-1111-4111-8111-111111114002';
+
+SET CONSTRAINTS journal_entries_must_balance IMMEDIATE;
+SET CONSTRAINTS journal_entries_must_balance DEFERRED;
+
+UPDATE sales
+   SET status = 'completed',
+       completed_at = now()
+ WHERE id = '11111111-1111-4111-8111-111111114003';
+
+DO $sale$
+BEGIN
+    BEGIN
+        UPDATE sales
+           SET total_amount = 999.00
+         WHERE id = '11111111-1111-4111-8111-111111114003';
+        RAISE EXCEPTION 'Completed sale header should be immutable';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        UPDATE sale_items
+           SET unit_price = 999.00
+         WHERE sale_id = '11111111-1111-4111-8111-111111114003';
+        RAISE EXCEPTION 'Completed sale items should be immutable';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        UPDATE payments
+           SET amount = 999.00
+         WHERE sale_id = '11111111-1111-4111-8111-111111114003';
+        RAISE EXCEPTION 'Completed sale payments should be immutable';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    IF (SELECT status FROM sales
+         WHERE id = '11111111-1111-4111-8111-111111114003') <> 'completed' THEN
+        RAISE EXCEPTION 'Sale did not reach completed state';
+    END IF;
+
+    IF (SELECT total_amount FROM sales
+         WHERE id = '11111111-1111-4111-8111-111111114003') <> 100.00 THEN
+        RAISE EXCEPTION 'Completed sale total was mutated';
+    END IF;
+END;
+$sale$;
+
 ROLLBACK;
