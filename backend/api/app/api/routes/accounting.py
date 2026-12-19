@@ -244,6 +244,16 @@ async def save_accounting_mapping(
     db: DbSession,
     principal: Annotated[Principal, Depends(require_permission("finance:write"))],
 ):
+    # Match purchase posting: lock the mapping row before mapped accounts.
+    await db.execute(
+        text("""
+            SELECT id
+              FROM organization_accounting_mappings
+             WHERE organization_id = :organization_id
+             FOR UPDATE
+        """),
+        {"organization_id": principal.organization_id},
+    )
     account_ids = {
         field: getattr(payload, field)
         for field in ACCOUNT_MAPPING_CLASSES
