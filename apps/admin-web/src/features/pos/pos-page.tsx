@@ -236,7 +236,15 @@ export function PosPage({ locale }: Props) {
       || product.sku.toLowerCase().includes(term)
       || (product.barcode ?? "").toLowerCase().includes(term);
   });
-  const taxById = useMemo(() => new Map(taxRules.map((rule) => [rule.id, rule])), [taxRules]);
+  const taxById = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return new Map(
+      taxRules
+        .filter((rule) => rule.is_active && rule.valid_from <= today
+          && (!rule.valid_until || rule.valid_until >= today))
+        .map((rule) => [rule.id, rule]),
+    );
+  }, [taxRules]);
 
   const cartDetails = useMemo(() => cart.map((line) => {
     const product = products.find((item) => item.id === line.product_id);
