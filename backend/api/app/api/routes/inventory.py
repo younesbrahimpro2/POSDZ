@@ -49,6 +49,36 @@ async def _stock_balance(
     return Decimal(result.scalar_one()).quantize(Decimal("0.001"))
 
 
+async def _average_unit_cost(
+    db: AsyncSession,
+    organization_id: UUID,
+    product_id: UUID,
+    warehouse_id: UUID,
+) -> Decimal | None:
+    result = await db.execute(
+        text("""
+            SELECT
+                CASE
+                    WHEN SUM(quantity_delta) > 0
+                    THEN SUM(quantity_delta * COALESCE(unit_cost, 0))
+                         / SUM(quantity_delta)
+                    ELSE NULL
+                END AS average_unit_cost
+              FROM inventory_movements
+             WHERE organization_id = :organization_id
+               AND product_id = :product_id
+               AND warehouse_id = :warehouse_id
+        """),
+        {
+            "organization_id": organization_id,
+            "product_id": product_id,
+            "warehouse_id": warehouse_id,
+        },
+    )
+    value = result.scalar_one_or_none()
+    return Decimal(value).quantize(Decimal("0.0001")) if value is not None else None
+
+
 def _movement_response(row: dict) -> InventoryMovementResponse:
     after = row.get("balance_after")
     delta = row["quantity_delta"]
@@ -338,7 +368,7 @@ async def create_inventory_adjustment(
 
     product_result = await db.execute(
         text("""
-            SELECT id
+            SELECT id, cost_price
               FROM products
              WHERE id = :product_id
                AND organization_id = :organization_id
@@ -347,7 +377,8 @@ async def create_inventory_adjustment(
         """),
         {"product_id": payload.product_id, "organization_id": organisation_id},
     )
-    if product_result.first() is None:
+    product_row = product_result.mappings().first()
+    if product_row is None:
         raise HTTPException(status_code=404, detail="Active product not found")
 
     warehouse_result = await db.execute(
@@ -393,6 +424,19 @@ async def create_inventory_adjustment(
         db, organisation_id, payload.product_id, payload.warehouse_id
     )
     balance_after = balance_before + payload.quantity_delta
+    unit_cost = payload.unit_cost
+    if unit_cost is None:
+        if payload.quantity_delta < 0:
+            unit_cost = await _average_unit_cost(
+                db, organisation_id, payload.product_id, payload.warehouse_id
+            )
+        if unit_cost is None and product_row["cost_price"] is not None:
+            unit_cost = Decimal(product_row["cost_price"]).quantize(Decimal("0.0001"))
+    if unit_cost is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A unit cost is required when no product cost or stock cost basis exists",
+        )
     if balance_after < 0 and not policy:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -422,7 +466,7 @@ async def create_inventory_adjustment(
                 "product_id": payload.product_id,
                 "warehouse_id": payload.warehouse_id,
                 "quantity_delta": payload.quantity_delta,
-                "unit_cost": payload.unit_cost,
+                "unit_cost": unit_cost,
                 "source_id": movement_id,
                 "idempotency_key": idempotency_key,
                 "created_by": principal.user_id,
