@@ -322,6 +322,11 @@ async def create_supplier_return(
         receipt = receipt_result.mappings().first()
         if receipt is None:
             raise HTTPException(status_code=404, detail="Supplier receipt not found")
+        if receipt["purchase_status"] not in {"part_received", "received"}:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Supplier returns require a posted goods receipt",
+            )
 
         requested_ids = sorted(
             {line.receipt_item_id for line in payload.items},
@@ -382,6 +387,11 @@ async def create_supplier_return(
         warehouse = warehouse_result.mappings().first()
         if warehouse is None:
             raise HTTPException(status_code=404, detail="Receipt warehouse not found")
+        if not warehouse["is_active"]:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Reactivate the receipt warehouse before posting a supplier return",
+            )
 
         previous_result = await db.execute(
             text("""
