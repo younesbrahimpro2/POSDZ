@@ -23,6 +23,7 @@ type TaxRule = {
   valid_until: string | null;
   is_active: boolean;
 };
+type Period = { id: string; name: string; starts_on: string; ends_on: string; status: string };
 type Mapping = {
   id: string;
   cash_account_id: string;
@@ -37,6 +38,9 @@ type Mapping = {
 const messages: Record<Locale, Record<string, string>> = {
   ar: {
     title: "إعداد المحاسبة", subtitle: "دليل الحسابات، قواعد الضريبة وربط قيود البيع.",
+    periods: "الفترات المحاسبية", periodName: "اسم الفترة", startsOn: "تاريخ البداية",
+    endsOn: "تاريخ النهاية", createPeriod: "إنشاء فترة محاسبية", periodCreated: "تم إنشاء الفترة المحاسبية.",
+    open: "مفتوحة", closed: "مغلقة",
     chart: "دليل الحسابات", addAccount: "إضافة حساب", code: "رقم الحساب",
     accountName: "اسم الحساب", accountClass: "تصنيف الحساب",
     asset: "أصل", liability: "خصوم", equity: "حقوق الملكية",
@@ -58,6 +62,9 @@ const messages: Record<Locale, Record<string, string>> = {
   },
   fr: {
     title: "Configuration comptable", subtitle: "Plan comptable, taxes et comptes de vente.",
+    periods: "Périodes comptables", periodName: "Nom de la période", startsOn: "Date de début",
+    endsOn: "Date de fin", createPeriod: "Créer une période", periodCreated: "Période comptable créée.",
+    open: "Ouverte", closed: "Clôturée",
     chart: "Plan comptable", addAccount: "Ajouter un compte", code: "Code du compte",
     accountName: "Intitulé", accountClass: "Classe",
     asset: "Actif", liability: "Passif", equity: "Capitaux propres",
@@ -79,6 +86,9 @@ const messages: Record<Locale, Record<string, string>> = {
   },
   en: {
     title: "Accounting setup", subtitle: "Chart of accounts, tax rules and sale posting accounts.",
+    periods: "Accounting periods", periodName: "Period name", startsOn: "Start date",
+    endsOn: "End date", createPeriod: "Create accounting period", periodCreated: "Accounting period created.",
+    open: "Open", closed: "Closed",
     chart: "Chart of accounts", addAccount: "Add account", code: "Account code",
     accountName: "Account name", accountClass: "Account class",
     asset: "Asset", liability: "Liability", equity: "Equity",
@@ -109,6 +119,7 @@ export function FinancePage({ locale }: Props) {
   const { apiFetch } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [taxRules, setTaxRules] = useState<TaxRule[]>([]);
+  const [periods, setPeriods] = useState<Period[]>([]);
   const [mapping, setMapping] = useState<Mapping | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -122,6 +133,9 @@ export function FinancePage({ locale }: Props) {
   const [taxRate, setTaxRate] = useState("");
   const [validFrom, setValidFrom] = useState(new Date().toISOString().slice(0, 10));
   const [validUntil, setValidUntil] = useState("");
+  const [periodName, setPeriodName] = useState("");
+  const [periodStart, setPeriodStart] = useState(new Date().getFullYear()+"-01-01");
+  const [periodEnd, setPeriodEnd] = useState(new Date().getFullYear()+"-12-31");
   const [busy, setBusy] = useState(false);
   const [mappingValues, setMappingValues] = useState<Record<string, string>>({
     cash_account_id: "",
@@ -138,22 +152,25 @@ export function FinancePage({ locale }: Props) {
 
     async function loadData() {
       try {
-        const [accountResponse, taxResponse, mappingResponse] = await Promise.all([
+        const [accountResponse, taxResponse, mappingResponse, periodResponse] = await Promise.all([
           apiFetch("/accounting/accounts"),
           apiFetch("/accounting/tax-rules"),
           apiFetch("/accounting/mapping"),
+          apiFetch("/accounting/periods"),
         ]);
-        if (!accountResponse.ok || !taxResponse.ok || !mappingResponse.ok) {
+        if (!accountResponse.ok || !taxResponse.ok || !mappingResponse.ok || !periodResponse.ok) {
           throw new Error(t.failed);
         }
-        const [accountData, taxData, mappingData] = await Promise.all([
+        const [accountData, taxData, mappingData, periodData] = await Promise.all([
           accountResponse.json() as Promise<Account[]>,
           taxResponse.json() as Promise<TaxRule[]>,
           mappingResponse.json() as Promise<Mapping | null>,
+          periodResponse.json() as Promise<Period[]>,
         ]);
         if (!active) return;
         setAccounts(accountData);
         setTaxRules(taxData);
+        setPeriods(periodData);
         setMapping(mappingData);
         if (mappingData) {
           setMappingValues({
@@ -289,6 +306,39 @@ export function FinancePage({ locale }: Props) {
     }
   }
 
+  async function createPeriod(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!periodName.trim() || !periodStart || !periodEnd) {
+      setError(t.required);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await apiFetch("/accounting/periods", {
+        method: "POST",
+        body: JSON.stringify({
+          name: periodName.trim(),
+          starts_on: periodStart,
+          ends_on: periodEnd,
+        }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { detail?: string };
+        throw new Error(body.detail ?? t.failed);
+      }
+      setPeriodName("");
+      setNotice(t.periodCreated);
+      setLoading(true);
+      setReload((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const accountOptions = (accountClass: AccountClass) =>
     accounts.filter((account) => account.account_class === accountClass && account.is_active && account.is_postable);
 
@@ -411,6 +461,33 @@ export function FinancePage({ locale }: Props) {
             <div><strong>{tax.label}</strong><small>{tax.code}</small></div>
             <b>{tax.rate}</b>
             <span>{tax.valid_from}{tax.valid_until ? ` — ${tax.valid_until}` : ""}</span>
+          </article>
+        ))}
+      </div>
+
+      <div className="finance-section-heading">
+        <h2><Calculator size={17} />{t.periods}</h2>
+        <span>{periods.length}</span>
+      </div>
+      <form className="finance-form-panel" onSubmit={createPeriod}>
+        <div className="finance-form-grid">
+          <label>{t.periodName}
+            <input value={periodName} onChange={(event) => setPeriodName(event.target.value)} required maxLength={120} />
+          </label>
+          <label>{t.startsOn}
+            <input type="date" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} required />
+          </label>
+          <label>{t.endsOn}
+            <input type="date" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} required />
+          </label>
+        </div>
+        <button className="primary-button" disabled={busy}><Plus size={15} />{t.createPeriod}</button>
+      </form>
+      <div className="finance-tax-list">
+        {periods.map((period) => (
+          <article className="finance-tax-row" key={period.id}>
+            <div><strong>{period.name}</strong><small>{period.starts_on} — {period.ends_on}</small></div>
+            <b>{period.status === "open" ? t.open : t.closed}</b>
           </article>
         ))}
       </div>
