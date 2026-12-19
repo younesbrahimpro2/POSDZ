@@ -10,8 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import Principal, require_permission
 from app.core.database import get_db
 from app.schemas.accounting import (
-    TaxRuleCreateRequest,
-    TaxRuleResponse,
     AccountingAccountCreateRequest,
     AccountingAccountResponse,
     AccountingAccountUpdateRequest,
@@ -19,6 +17,8 @@ from app.schemas.accounting import (
     AccountingMappingUpdateRequest,
     AccountingPeriodCreateRequest,
     AccountingPeriodResponse,
+    TaxRuleCreateRequest,
+    TaxRuleResponse,
 )
 
 router = APIRouter(prefix="/accounting", tags=["accounting"])
