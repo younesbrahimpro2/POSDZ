@@ -1,52 +1,55 @@
-# POSDZ — Smart Retail & Point of Sale for Algeria
+# POSDZ — Smart Retail DZ
 
-POSDZ is the working repository for **Smart Retail DZ**, a hybrid local-and-cloud retail operations platform for Algerian businesses.
+**POSDZ** is the working repository for Smart Retail DZ, a hybrid local-and-cloud retail management and point-of-sale platform designed for Algerian retailers.
 
-The product is being built around reliable checkout, inventory movements, purchasing, cash management, TPE payment recording, and double-entry accounting. The first release deliberately excludes AI features; AI may be considered only after the operational core is stable.
+It is being developed around reliable checkout, inventory movements, purchasing, cash management, TPE payment recording, double-entry accounting and auditable local/cloud synchronisation.
 
 ## Product decisions
 
-- Market: retail first.
-- Deployment: hybrid — a local store node plus a central cloud control plane.
-- Data: a separate PostgreSQL database per store; a central cloud database for organisation-wide coordination.
-- POS: browser POS first, with a desktop shell planned around the same POS experience.
-- Back office: web administration.
-- Languages: Arabic (default, RTL), French and English (LTR).
+- Retail-first product.
+- Hybrid deployment: independent local database per store plus central cloud coordination.
+- Web administration and browser POS first; desktop packaging is a later milestone.
+- PostgreSQL per store; cloud database for organisation-level coordination and aggregate reporting.
+- Arabic (default, RTL), French and English (LTR).
 - Currency: DZD.
-- Accounting: configurable Algerian accounting profiles, including SCF-oriented double-entry where applicable.
-- Payments: cash, bank transfer and TPE recording; semi/full terminal integrations only when a documented, approved provider interface is available.
-- AI: postponed beyond V1.
+- Configurable accounting profiles, including SCF-oriented double-entry where applicable.
+- Cash, bank transfer and manual TPE recording; semi/full terminal integration only with documented and approved provider interfaces.
+- AI is deliberately postponed beyond V1.
 
-## Repository layout
+## Current repository foundation
 
-- `apps/admin-web` — responsive administration and browser POS workspace.
-- `backend/api` — FastAPI modular monolith.
-- `database/migrations` — versioned PostgreSQL schema changes.
-- `docs/` — product, architecture, accounting, payments, security and UX decisions.
-- `.github/instructions` — durable engineering instructions for coding agents and contributors.
+- `apps/admin-web` — Next.js admin workspace shell with responsive layout and Arabic/French/English message catalogues.
+- `backend/api` — FastAPI application shell, health endpoints and initial domain calculations for sales and double-entry journal validation.
+- `database/migrations` — tenant-aware PostgreSQL schema baseline for catalogue, inventory, cash, sales, payments, purchasing, accounting, sync, devices and audit.
+- `docs/` — product scope, architecture, accounting/inventory rules, TPE boundary, UX system, security/compliance gates, roadmap and test strategy.
+- `.github/instructions` — persistent engineering instructions for frontend, backend, database, security and quality.
+
+This is a foundation, not a production-ready POS yet. Authentication, server-side tenant context, full CRUD, a completed checkout workflow, cloud sync worker, production accounting workflows, approved terminal connectors and desktop packaging remain planned work.
 
 ## Local development
 
-1. Copy `.env.example` to `.env` and replace all development secrets.
+1. Copy `.env.example` to `.env` and replace the placeholder with a long random development-only password.
 2. Start PostgreSQL: `docker compose up -d postgres`.
-3. Install the web workspace with pnpm and run `pnpm --filter @posdz/admin-web dev`.
-4. Create a Python 3.14 environment in `backend/api`, install the project dependencies, then run the API with Uvicorn.
-5. Apply database migrations before connecting operational workflows.
+3. Install web dependencies at the repository root: `pnpm install`.
+4. Start the web app: `pnpm --filter @posdz/admin-web dev`.
+5. In `backend/api`, create a Python 3.14 virtual environment, install `uv sync --extra dev`, then run `uv run uvicorn app.main:app --reload --port 8000`.
+6. Apply reviewed SQL migrations from `database/migrations` using a dedicated migration role.
 
-The exact commands and environment variables are maintained in `docs/DEVELOPMENT.md`. Never commit `.env`, credentials, customer data, payment card data or production exports.
+Detailed commands are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-## Engineering rules
+## Engineering invariants
 
-- Local transactions are the source of truth for in-store sales, cash sessions and stock movements.
-- Use an append-only inventory ledger; do not treat a mutable quantity field as the sole source of stock truth.
-- A completed sale, its payment records, stock movements, accounting entry and outbox event must commit atomically.
-- Use idempotency keys for retried writes and immutable event IDs for synchronization.
-- Posted accounting entries are corrected by reversals, never silent edits or deletion.
-- Enforce authentication, server-side authorization and organisation isolation in the API and database.
-- Never store PIN, CVV or full payment-card numbers.
-- Do not claim tax certification, legal compliance or a bank/TPE integration before the applicable evidence and approvals exist.
-- All user-facing controls must work; no fake metrics, fake server-health labels or pretend integrations.
+- Local transactions own local sales, cash sessions and inventory movements.
+- Inventory history is append-only; balances are derived.
+- A completed sale coordinates payments, stock movements, accounting entries and outbox event atomically.
+- Sync uses immutable event IDs, transactional outbox, idempotent inbox and explicit conflict handling.
+- Financial calculations use exact decimals, never binary floating-point.
+- Posted journals are immutable; corrections use reversal entries.
+- Enforce API authorisation and PostgreSQL RLS; runtime DB credentials must not own tables or bypass RLS.
+- Never store PIN, CVV, track data or full payment-card numbers.
+- Do not claim tax certification, legal compliance or bank/TPE integration without current evidence and approvals.
+- No fake business metrics, demo sales or pretend integrations.
 
-## Current status
+## Start here
 
-This repository has just been initialized. The initial commit establishes the architecture and engineering baseline. Operational modules will be delivered as tested vertical slices rather than as a large unverified mockup.
+Read [the product scope](docs/PRODUCT_SCOPE.md), [architecture](docs/ARCHITECTURE.md), [development guide](docs/DEVELOPMENT.md) and [roadmap](docs/ROADMAP.md).
