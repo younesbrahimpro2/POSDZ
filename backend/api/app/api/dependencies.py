@@ -78,7 +78,7 @@ async def get_current_principal(
     organization_id = UUID(claims["org"])
     session_id = UUID(claims["sid"])
 
-    await set_tenant_context(db, organization_id)
+    await set_tenant_context(db, organization_id, user_id)
     result = await db.execute(
         text("""
             SELECT u.id AS user_id, u.email, u.full_name, m.role,
