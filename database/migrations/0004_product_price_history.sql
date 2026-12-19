@@ -57,3 +57,5 @@ $$;
 CREATE TRIGGER product_price_history_append_only
 BEFORE UPDATE OR DELETE ON product_price_history
 FOR EACH ROW EXECUTE FUNCTION reject_product_price_history_mutation();
+
+GRANT SELECT, INSERT ON product_price_history TO posdz_app;
