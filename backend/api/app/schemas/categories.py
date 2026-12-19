@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class CategoryCreateRequest(BaseModel):
@@ -25,6 +25,13 @@ class CategoryUpdateRequest(BaseModel):
     @classmethod
     def trim_text(cls, value: str | None) -> str | None:
         return value.strip() or None if value is not None else None
+
+    @model_validator(mode="after")
+    def validate_non_nullable_fields(self):
+        for field_name in ("name", "is_active"):
+            if field_name in self.model_fields_set and getattr(self, field_name) is None:
+                raise ValueError(f"{field_name} cannot be null")
+        return self
 
 
 class CategoryResponse(BaseModel):
