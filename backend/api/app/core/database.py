@@ -40,11 +40,20 @@ async def get_db() -> AsyncIterator[AsyncSession]:
         yield session
 
 
-async def set_tenant_context(session: AsyncSession, organization_id: UUID) -> None:
+async def set_tenant_context(
+    session: AsyncSession,
+    organization_id: UUID,
+    user_id: UUID | None = None,
+) -> None:
     await session.execute(
         text("SELECT set_config('app.organization_id', :organization_id, true)"),
         {"organization_id": str(organization_id)},
     )
+    if user_id is not None:
+        await session.execute(
+            text("SELECT set_config('app.user_id', :user_id, true)"),
+            {"user_id": str(user_id)},
+        )
 
 
 async def check_database_connection() -> bool:
