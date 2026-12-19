@@ -2,9 +2,11 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from decimal import ROUND_HALF_UP
 
-from app.domain.money import decimal_value, money, quantity
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.domain.money import quantity
 
 
 class WarehouseCreateRequest(BaseModel):
@@ -57,7 +59,9 @@ class InventoryAdjustmentRequest(BaseModel):
     @field_validator("unit_cost")
     @classmethod
     def normalise_unit_cost(cls, value: Decimal | None) -> Decimal | None:
-        return money(value, field="unit_cost") if value is not None else None
+        if value is None:
+            return None
+        return value.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
 
     @field_validator("reason")
     @classmethod
