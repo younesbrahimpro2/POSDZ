@@ -544,6 +544,97 @@ async def create_purchase(
     return await _purchase_detail(db, organization_id, purchase_id)
 
 
+@router.post(
+    "/{purchase_id}/cancel",
+    response_model=PurchaseResponse,
+    summary="Cancel a draft or confirmed purchase order before goods are received",
+)
+async def cancel_purchase_order(
+    purchase_id: UUID,
+    db: DbSession,
+    principal: Annotated[Principal, Depends(require_permission("purchases:write"))],
+):
+    organization_id = principal.organization_id
+    try:
+        result = await db.execute(
+            text("""
+                SELECT id, status
+                  FROM purchases
+                 WHERE id = :purchase_id
+                   AND organization_id = :organization_id
+                 FOR UPDATE
+            """),
+            {"purchase_id": purchase_id, "organization_id": organization_id},
+        )
+        purchase = result.mappings().first()
+        if purchase is None:
+            raise HTTPException(status_code=404, detail="Purchase order not found")
+        if purchase["status"] == "cancelled":
+            await db.commit()
+            return await _purchase_detail(db, organization_id, purchase_id)
+        if purchase["status"] not in {"draft", "ordered"}:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Only draft or confirmed orders with no received goods can be cancelled",
+            )
+
+        received_result = await db.execute(
+            text("""
+                SELECT COALESCE(SUM(quantity_received), 0)
+                  FROM purchase_items
+                 WHERE purchase_id = :purchase_id
+                   AND organization_id = :organization_id
+            """),
+            {"purchase_id": purchase_id, "organization_id": organization_id},
+        )
+        if Decimal(received_result.scalar_one()) > 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A purchase order with received quantities cannot be cancelled",
+            )
+
+        receipt_result = await db.execute(
+            text("""
+                SELECT EXISTS (
+                    SELECT 1
+                      FROM purchase_receipts
+                     WHERE purchase_id = :purchase_id
+                       AND organization_id = :organization_id
+                )
+            """),
+            {"purchase_id": purchase_id, "organization_id": organization_id},
+        )
+        if receipt_result.scalar_one():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A purchase order with a posted receipt cannot be cancelled",
+            )
+
+        await db.execute(
+            text("""
+                UPDATE purchases
+                   SET status = 'cancelled'
+                 WHERE id = :purchase_id
+                   AND organization_id = :organization_id
+            """),
+            {"purchase_id": purchase_id, "organization_id": organization_id},
+        )
+        await _write_purchase_event(
+            db, principal, "purchase", purchase_id, "PurchaseOrderCancelled", {},
+        )
+        await db.commit()
+    except HTTPException:
+        await db.rollback()
+        raise
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Purchase order could not be cancelled because it conflicts with related records",
+        ) from exc
+    return await _purchase_detail(db, organization_id, purchase_id)
+
+
 @router.get(
     "/{purchase_id}",
     response_model=PurchaseResponse,
