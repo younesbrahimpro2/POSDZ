@@ -116,3 +116,32 @@ class TaxRuleResponse(BaseModel):
     valid_from: date
     valid_until: date | None
     is_active: bool
+
+
+class AccountingPeriodCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    starts_on: date
+    ends_on: date
+
+    @field_validator("name")
+    @classmethod
+    def trim_period_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Period name cannot be empty")
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_period_range(self):
+        if self.ends_on < self.starts_on:
+            raise ValueError("Accounting period end date cannot precede its start date")
+        return self
+
+
+class AccountingPeriodResponse(BaseModel):
+    id: UUID
+    name: str
+    starts_on: date
+    ends_on: date
+    status: str
+    created_at: datetime
