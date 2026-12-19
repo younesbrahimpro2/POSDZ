@@ -317,19 +317,24 @@ export function PosPage({ locale }: Props) {
       setError(t.failed);
       return;
     }
-    if (paymentLines.some((line) =>
-      !line.amount.trim()
-      || parseDecimal(line.amount, 2) <= 0n
-      || (line.method === "tpe" && (!line.terminalReference.trim() || !line.transactionReference.trim()))
-      || (line.method === "bank_transfer" && !line.transactionReference.trim())
-    )) {
+    let submittedPaymentTotal = 0n;
+    try {
+      for (const line of paymentLines) {
+        if (
+          !/^-?\\d+(?:\\.\\d{1,2})?$/.test(line.amount.trim())
+          || parseDecimal(line.amount, 2) <= 0n
+          || (line.method === "tpe" && (!line.terminalReference.trim() || !line.transactionReference.trim()))
+          || (line.method === "bank_transfer" && !line.transactionReference.trim())
+        ) {
+          setError(t.required);
+          return;
+        }
+        submittedPaymentTotal += parseDecimal(line.amount, 2);
+      }
+    } catch {
       setError(t.required);
       return;
     }
-    const submittedPaymentTotal = paymentLines.reduce(
-      (sum, line) => sum + parseDecimal(line.amount, 2),
-      0n,
-    );
     if (submittedPaymentTotal !== totalCents) {
       setError(t.paymentMismatch);
       return;
