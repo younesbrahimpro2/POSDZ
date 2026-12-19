@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.domain.money import money, quantity
 
@@ -61,19 +61,13 @@ class SaleCheckoutPaymentRequest(BaseModel):
     def trim_optional_fields(cls, value: str | None) -> str | None:
         return value.strip() or None if value is not None else None
 
-    @field_validator("provider_transaction_reference")
-    @classmethod
-    def require_manual_external_reference(cls, value: str | None, info):
-        if info.data.get("method") in {"bank_transfer", "tpe"} and not value:
+    @model_validator(mode="after")
+    def validate_external_payment_references(self):
+        if self.method in {"bank_transfer", "tpe"} and not self.provider_transaction_reference:
             raise ValueError("A verified transfer or terminal reference is required")
-        return value
-
-    @field_validator("terminal_reference")
-    @classmethod
-    def require_terminal_reference(cls, value: str | None, info):
-        if info.data.get("method") == "tpe" and not value:
+        if self.method == "tpe" and not self.terminal_reference:
             raise ValueError("A TPE terminal reference is required")
-        return value
+        return self
 
 
 class SaleCheckoutRequest(BaseModel):
