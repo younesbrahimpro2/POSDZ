@@ -777,3 +777,47 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   .purchases-receive-line { grid-template-columns:minmax(0,1fr) minmax(110px,.75fr); }
   .purchases-receive-modal { padding:15px; }
 }
+
+
+/* Supplier account statement and payment allocation */
+.purchases-statement-link { justify-self:start; margin-top:3px; padding:5px 8px; border:1px solid #dce8df; border-radius:8px; background:#f5faf6; color:var(--forest); font-size:9px; font-weight:800; cursor:pointer; }
+.purchases-statement-link:hover { border-color:#9bb7a3; background:#edf5ef; }
+.supplier-statement-panel { display:grid; gap:15px; min-width:0; padding:17px; border:1px solid var(--line); border-radius:17px; background:white; box-shadow:0 5px 20px rgba(23,43,42,.035); }
+.supplier-statement-heading-actions { display:flex; align-items:center; gap:6px; }
+.supplier-statement-totals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+.supplier-statement-totals>div { display:grid; gap:5px; min-width:0; padding:12px; border:1px solid #edf1ed; border-radius:12px; background:#fbfcfb; }
+.supplier-statement-totals span { color:var(--muted); font-size:9px; font-weight:700; }
+.supplier-statement-totals strong { overflow-wrap:anywhere; color:var(--ink); font-size:clamp(11px,1.5vw,15px); font-weight:850; font-variant-numeric:tabular-nums; }
+.supplier-statement-totals .supplier-statement-balance { border-color:#e3eadd; background:#f4f8f2; }
+.supplier-statement-totals .supplier-statement-balance strong { color:var(--forest); }
+.supplier-statement-section { display:grid; gap:10px; }
+.supplier-statement-receipts { display:grid; gap:7px; }
+.supplier-statement-receipt { display:grid; grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(85px,.75fr)); align-items:center; gap:9px; padding:10px; border:1px solid #edf1ed; border-radius:11px; }
+.supplier-statement-receipt>div { display:grid; gap:3px; min-width:0; }
+.supplier-statement-receipt strong { color:var(--ink); font-size:10px; font-variant-numeric:tabular-nums; }
+.supplier-statement-receipt small { color:var(--muted); font-size:9px; }
+.supplier-payment-form { display:grid; gap:12px; padding:14px; border:1px solid #e5ece6; border-radius:14px; background:#fbfdfb; }
+.supplier-payment-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.supplier-payment-fields label { display:grid; gap:6px; color:var(--muted); font-size:10px; font-weight:750; }
+.supplier-payment-fields input,.supplier-payment-fields select { width:100%; min-width:0; min-height:40px; padding:0 10px; border:1px solid var(--line); border-radius:10px; background:white; color:var(--ink); font:inherit; font-size:12px; }
+.supplier-payment-fields input:focus,.supplier-payment-fields select:focus { border-color:var(--forest); outline:none; box-shadow:0 0 0 3px rgba(44,105,72,.08); }
+.supplier-payment-allocation-list { display:grid; gap:7px; }
+.supplier-payment-allocation { display:grid; grid-template-columns:minmax(0,1fr) minmax(120px,.55fr); align-items:center; gap:12px; padding:9px 10px; border:1px solid #e9efe9; border-radius:10px; background:white; }
+.supplier-payment-allocation>span { display:grid; gap:4px; min-width:0; }
+.supplier-payment-allocation strong { color:var(--ink); font-size:10px; }
+.supplier-payment-allocation small { color:var(--muted); font-size:9px; }
+.supplier-payment-allocation input { width:100%; min-width:0; min-height:38px; padding:0 9px; border:1px solid var(--line); border-radius:9px; background:#fbfcfb; color:var(--ink); font:inherit; font-size:12px; }
+.supplier-payment-total { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 11px; border-radius:10px; background:#eef5ef; color:var(--ink); font-size:11px; font-weight:800; }
+.supplier-payment-total strong { color:var(--forest); font-size:15px; font-variant-numeric:tabular-nums; }
+.supplier-statement-history { display:grid; gap:7px; }
+.supplier-statement-payment { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 12px; padding:10px; border:1px solid #edf1ed; border-radius:11px; }
+.supplier-statement-payment>div { display:grid; gap:4px; min-width:0; }
+.supplier-statement-payment strong { color:var(--ink); font-size:10px; }
+.supplier-statement-payment small { overflow-wrap:anywhere; color:var(--muted); font-size:9px; }
+.supplier-statement-payment>small { grid-column:1/-1; }
+@media (max-width:620px) {
+  .supplier-statement-totals { grid-template-columns:1fr; }
+  .supplier-payment-fields { grid-template-columns:1fr; }
+  .supplier-statement-receipt { grid-template-columns:minmax(0,1fr) repeat(2,minmax(70px,.65fr)); }
+  .supplier-statement-receipt>strong { grid-column:2/-1; }
+}
