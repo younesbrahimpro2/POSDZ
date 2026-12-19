@@ -65,7 +65,10 @@ class CashMovementCreateRequest(BaseModel):
     @field_validator("amount")
     @classmethod
     def normalise_amount(cls, value: Decimal) -> Decimal:
-        return money(value)
+        rounded = money(value)
+        if rounded <= 0:
+            raise ValueError("Amount must remain greater than zero after currency rounding")
+        return rounded
 
     @field_validator("reason")
     @classmethod
