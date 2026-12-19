@@ -1,9 +1,8 @@
 import hmac
 import json
-import secrets
 from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid4
 from typing import Annotated
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import text
@@ -98,7 +97,9 @@ def _verify_csrf(request: Request) -> None:
         )
 
 
-def _new_token_pair(user_id: UUID, organization_id: UUID, session_id: UUID) -> tuple[str, str, datetime]:
+def _new_token_pair(
+    user_id: UUID, organization_id: UUID, session_id: UUID
+) -> tuple[str, str, datetime]:
     now = datetime.now(UTC)
     refresh_expires_at = now + timedelta(days=settings.refresh_token_days)
     access_token = new_access_token(
@@ -328,7 +329,8 @@ async def login(payload: LoginRequest, response: Response, db: DbSession):
             INSERT INTO audit_events
                 (organization_id, actor_user_id, action, subject_type, subject_id)
             VALUES
-                (:organization_id, :actor_user_id, 'auth.session_created', 'user_session', :subject_id)
+                (:organization_id, :actor_user_id, 'auth.session_created',
+                 'user_session', :subject_id)
         """),
         {
             "organization_id": payload.organization_id,
@@ -395,12 +397,16 @@ async def refresh_session(request: Request, response: Response, db: DbSession):
         _clear_auth_cookies(response)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired")
 
-    if session_row["revoked_at"] is not None or session_row["refresh_expires_at"] <= datetime.now(UTC):
+    if (
+        session_row["revoked_at"] is not None
+        or session_row["refresh_expires_at"] <= datetime.now(UTC)
+    ):
         await db.rollback()
         _clear_auth_cookies(response)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired")
 
-    if not hmac.compare_digest(session_row["refresh_token_hash"].strip(), token_hash(refresh_token)):
+    stored_hash = session_row["refresh_token_hash"].strip()
+    if not hmac.compare_digest(stored_hash, token_hash(refresh_token)):
         await db.execute(
             text("""
                 UPDATE user_sessions
@@ -462,7 +468,11 @@ async def refresh_session(request: Request, response: Response, db: DbSession):
     )
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Revoke the active refresh session")
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Revoke the active refresh session",
+)
 async def logout(request: Request, response: Response, db: DbSession):
     _verify_csrf(request)
     refresh_token = request.cookies.get(REFRESH_COOKIE)
