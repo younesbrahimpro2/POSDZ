@@ -58,7 +58,7 @@ async def _lock_idempotency(
 
 async def _write_event(
     db: AsyncSession,
-    principal: Principal,
+    principal: dependencies.Principal,
     payment_id: UUID,
     supplier_id: UUID,
     payment_method: str,
@@ -252,7 +252,10 @@ async def create_supplier_payment(
     payload: SupplierPaymentCreateRequest,
     idempotency_key: IdempotencyHeader,
     db: DbSession,
-    principal: Annotated[Principal, Depends(dependencies.require_permission("purchases:settle"))],
+    principal: Annotated[
+        dependencies.Principal,
+        Depends(dependencies.require_permission("purchases:settle")),
+    ],
 ):
     organization_id = principal.organization_id
     permissions = dependencies.ROLE_PERMISSIONS.get(principal.role, frozenset())
