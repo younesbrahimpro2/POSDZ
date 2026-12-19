@@ -225,7 +225,10 @@ async def list_inventory_balances(
         filters.append("balance.warehouse_id = :warehouse_id")
         params["warehouse_id"] = warehouse_id
     if search and search.strip():
-        filters.append("(product.name ILIKE :search OR product.sku ILIKE :search OR product.barcode ILIKE :search)")
+        filters.append(
+            "(product.name ILIKE :search OR product.sku ILIKE :search "
+            "OR product.barcode ILIKE :search)"
+        )
         params["search"] = f"%{search.strip()}%"
 
     result = await db.execute(
