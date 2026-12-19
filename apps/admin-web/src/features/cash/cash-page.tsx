@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Banknote, CircleDollarSign, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-provider";
 
@@ -144,38 +144,46 @@ export function CashPage({ locale }: Props) {
   const [movementTypes, setMovementTypes] = useState<Record<string, string>>({});
   const [countedAmounts, setCountedAmounts] = useState<Record<string, string>>({});
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const [branchResponse, registerResponse, sessionResponse] = await Promise.all([
-        apiFetch("/branches"),
-        apiFetch("/cash/registers"),
-        apiFetch("/cash/sessions/open"),
-      ]);
-      if (!branchResponse.ok || !registerResponse.ok || !sessionResponse.ok) {
-        throw new Error(t.failed);
-      }
-      const [branchData, registerData, sessionData] = await Promise.all([
-        branchResponse.json() as Promise<Branch[]>,
-        registerResponse.json() as Promise<CashRegister[]>,
-        sessionResponse.json() as Promise<CashSession[]>,
-      ]);
-      setBranches(branchData);
-      setRegisters(registerData);
-      setSessions(sessionData);
-      if (!registerBranch && branchData[0]) setRegisterBranch(branchData[0].id);
-      if (!newRegisterId && registerData[0]) setNewRegisterId(registerData[0].id);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t.failed);
-    } finally {
-      setLoading(false);
-    }
-  }, [apiFetch, t.failed, registerBranch, newRegisterId]);
-
   useEffect(() => {
-    void load();
-  }, [load, reload]);
+    let active = true;
+
+    async function loadData() {
+      try {
+        const [branchResponse, registerResponse, sessionResponse] = await Promise.all([
+          apiFetch("/branches"),
+          apiFetch("/cash/registers"),
+          apiFetch("/cash/sessions/open"),
+        ]);
+        if (!branchResponse.ok || !registerResponse.ok || !sessionResponse.ok) {
+          throw new Error(t.failed);
+        }
+
+        const [branchData, registerData, sessionData] = await Promise.all([
+          branchResponse.json() as Promise<Branch[]>,
+          registerResponse.json() as Promise<CashRegister[]>,
+          sessionResponse.json() as Promise<CashSession[]>,
+        ]);
+
+        if (!active) return;
+        setBranches(branchData);
+        setRegisters(registerData);
+        setSessions(sessionData);
+        setRegisterBranch((current) => current || branchData[0]?.id || "");
+        setNewRegisterId((current) => current || registerData[0]?.id || "");
+        setError("");
+      } catch (cause) {
+        if (!active) return;
+        setError(cause instanceof Error ? cause.message : t.failed);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void loadData();
+    return () => {
+      active = false;
+    };
+  }, [apiFetch, reload, t.failed]);
 
   async function createRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -236,6 +244,7 @@ export function CashPage({ locale }: Props) {
       setOpeningAmount("");
       openSessionKeyRef.current = null;
       setNotice(t.openSuccess);
+      setLoading(true);
       setReload((value) => value + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.failed);
@@ -274,6 +283,7 @@ export function CashPage({ locale }: Props) {
       delete nextMovementKeys[sessionId];
       movementKeyRef.current = nextMovementKeys;
       setNotice(t.movementSuccess);
+      setLoading(true);
       setReload((value) => value + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.failed);
@@ -302,6 +312,7 @@ export function CashPage({ locale }: Props) {
         throw new Error(body.detail ?? t.failed);
       }
       setNotice(t.closeSuccess);
+      setLoading(true);
       setReload((value) => value + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.failed);
@@ -318,7 +329,7 @@ export function CashPage({ locale }: Props) {
           <p>{t.subtitle}</p>
         </div>
         <button className="icon-button" type="button" aria-label={t.refresh}
-          onClick={() => setReload((value) => value + 1)}>
+          onClick={() => { setLoading(true); setReload((value) => value + 1); }}>
           <RefreshCw size={16} />
         </button>
       </div>
