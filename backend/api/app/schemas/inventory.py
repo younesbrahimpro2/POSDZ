@@ -1,8 +1,6 @@
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
-
-from decimal import ROUND_HALF_UP
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
