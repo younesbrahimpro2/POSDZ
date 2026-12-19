@@ -28,10 +28,19 @@ class ProductCreateRequest(BaseModel):
             )
         return value
 
-    @field_validator("selling_price", "cost_price")
+    @field_validator("selling_price")
     @classmethod
-    def normalise_money(cls, value: Decimal | None) -> Decimal | None:
-        return money(value) if value is not None else None
+    def normalise_selling_price(cls, value: Decimal) -> Decimal:
+        return money(value, field="selling_price")
+
+    @field_validator("cost_price")
+    @classmethod
+    def normalise_cost_price(cls, value: Decimal | None) -> Decimal | None:
+        return (
+            value.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+            if value is not None
+            else None
+        )
 
     @field_validator("sku", "name", "unit_code")
     @classmethod
