@@ -1,7 +1,8 @@
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class AccountingAccountCreateRequest(BaseModel):
@@ -71,11 +72,6 @@ class AccountingMappingResponse(BaseModel):
     inventory_account_id: UUID
     cost_of_goods_sold_account_id: UUID
     updated_at: datetime
-
-from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
-
-from pydantic import model_validator
 
 
 class TaxRuleCreateRequest(BaseModel):
