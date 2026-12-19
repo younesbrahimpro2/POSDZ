@@ -36,6 +36,11 @@ def test_supplier_update_requires_at_least_one_field() -> None:
         SupplierUpdateRequest()
 
 
+def test_supplier_update_rejects_null_legal_name() -> None:
+    with pytest.raises(ValidationError, match="cannot be null"):
+        SupplierUpdateRequest(legal_name=None)
+
+
 def test_purchase_line_normalises_exact_quantity_and_cost() -> None:
     line = PurchaseLineCreateRequest(
         product_id=PRODUCT_A,
