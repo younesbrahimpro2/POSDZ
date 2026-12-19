@@ -543,9 +543,11 @@ export function PurchasesPage({ locale }: Props) {
           <div><Truck size={18} /><h2>{t.suppliers}</h2></div>
           <span>{suppliers.length}</span>
         </div>
-        <button className="secondary-button" type="button" onClick={() => setSupplierOpen((value) => !value)}>
-          {supplierOpen ? <X size={15} /> : <Plus size={15} />}{t.addSupplier}
-        </button>
+        {canWrite ? (
+          <button className="secondary-button" type="button" onClick={() => setSupplierOpen((value) => !value)}>
+            {supplierOpen ? <X size={15} /> : <Plus size={15} />}{t.addSupplier}
+          </button>
+        ) : null}
       </div>
 
       {supplierOpen && canWrite && (
@@ -616,7 +618,12 @@ export function PurchasesPage({ locale }: Props) {
                         onChange={(event) => updateDraftLine(line.row, "product_id", event.target.value)} required>
                         <option value="">{t.selectProduct}</option>
                         {products.map((product) => (
-                          <option key={product.id} value={product.id}>{product.sku} — {product.name}</option>
+                          <option key={product.id} value={product.id}
+                            disabled={draftLines.some((other) => (
+                              other.row !== line.row && other.product_id === product.id
+                            ))}>
+                            {product.sku} — {product.name}
+                          </option>
                         ))}
                       </select>
                     </label>
@@ -791,7 +798,8 @@ export function PurchasesPage({ locale }: Props) {
                 <div className="purchases-receive-line" key={line.purchase_item_id}>
                   <div><strong>{line.product_name}</strong><small>{t.remaining}: {line.remaining}</small></div>
                   <label>{t.receivedQuantity}
-                    <input inputMode="decimal" value={line.quantity_received}
+                    <input inputMode="decimal" min="0.001" max={line.remaining} step="0.001"
+                      value={line.quantity_received}
                       onChange={(event) => {
                         receiptKey.current = null;
                         setReceiveLines((current) => current.map((item) => (
