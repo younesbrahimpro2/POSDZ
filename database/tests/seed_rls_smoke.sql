@@ -18,3 +18,8 @@ INSERT INTO memberships (id, organization_id, user_id, role)
 VALUES
     ('11111111-1111-4111-8111-111111111113', '11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'owner'),
     ('22222222-2222-4222-8222-222222222224', '22222222-2222-4222-8222-222222222222', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'owner');
+
+INSERT INTO products (id, organization_id, sku, name, selling_price)
+VALUES
+    ('11111111-1111-4111-8111-111111111114', '11111111-1111-4111-8111-111111111111', 'RLS-A-1', 'Product A', 10.00),
+    ('22222222-2222-4222-8222-222222222225', '22222222-2222-4222-8222-222222222222', 'RLS-B-1', 'Product B', 20.00);
