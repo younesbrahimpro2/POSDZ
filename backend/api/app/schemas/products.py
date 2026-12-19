@@ -22,7 +22,10 @@ class ProductCreateRequest(BaseModel):
     @classmethod
     def reject_binary_float(cls, value):
         if isinstance(value, float):
-            raise ValueError("Send monetary amounts as decimal strings, not JSON floating-point values")
+            raise ValueError(
+                "Send monetary amounts as decimal strings, not "
+                "JSON floating-point values"
+            )
         return value
 
     @field_validator("selling_price", "cost_price")
