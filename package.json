@@ -1,0 +1,11 @@
+{
+  "name": "posdz",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "pnpm --filter @posdz/admin-web dev",
+    "build": "pnpm --filter @posdz/admin-web build",
+    "lint": "pnpm --filter @posdz/admin-web lint",
+    "typecheck": "pnpm --filter @posdz/admin-web typecheck"
+  }
+}
