@@ -645,3 +645,41 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   .pos-payment-line { grid-template-columns:1fr; }
   .pos-payment-line-heading { grid-column:auto; }
 }
+
+
+/* Sales history and printable completed-sale detail */
+.sales-history-workspace { display:grid; gap:15px; min-width:0; }
+.sales-history-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
+.sales-history-heading h1 { margin:0; color:var(--ink); font-size:clamp(22px,2.5vw,29px); font-weight:850; letter-spacing:-.04em; }
+.sales-history-heading p { margin:5px 0 0; color:var(--muted); font-size:12px; }
+.sales-history-search { display:flex; align-items:center; gap:9px; min-height:44px; padding:0 11px; border:1px solid var(--line); border-radius:11px; background:white; color:var(--muted); }
+.sales-history-search input { flex:1; min-width:0; min-height:40px; border:0; outline:0; background:transparent; color:var(--text); font-size:12px; }
+.sales-history-table-panel { min-width:0; padding:8px 13px; border:1px solid var(--line); border-radius:16px; background:white; box-shadow:0 3px 14px rgba(23,43,42,.025); }
+.sales-history-table-scroll { width:100%; overflow-x:auto; }
+.sales-history-table { width:100%; min-width:650px; border-collapse:collapse; text-align:start; }
+.sales-history-table th { padding:12px 10px; border-bottom:1px solid var(--line); color:var(--muted); font-size:10px; font-weight:750; white-space:nowrap; }
+.sales-history-table td { padding:13px 10px; border-bottom:1px solid #eef1ee; color:var(--text); font-size:11px; white-space:nowrap; }
+.sales-history-table tbody tr:last-child td { border-bottom:0; }
+.sales-history-table td strong { color:var(--ink); font-size:12px; }
+.sales-history-money { color:var(--forest) !important; font-weight:850; font-variant-numeric:tabular-nums; }
+.sales-history-status { padding:4px 8px; border-radius:8px; background:#edf6f0; color:#2c6948; font-size:10px; font-weight:750; }
+.sales-history-details { min-height:34px; padding:0 10px; font-size:10px; }
+.sales-history-empty { display:grid; place-items:center; gap:8px; min-height:130px; padding:22px; border:1px dashed #cdd8d0; border-radius:15px; background:rgba(255,255,255,.65); color:var(--muted); font-size:12px; text-align:center; }
+.sales-history-empty strong { color:var(--ink); }
+.sales-detail-card { display:grid; gap:12px; width:min(100%,520px); max-height:90vh; overflow:auto; padding:22px; border-radius:18px; background:white; box-shadow:0 22px 70px rgba(0,0,0,.22); }
+.sales-detail-card h3 { margin:4px 0 -4px; color:var(--ink); font-size:12px; font-weight:850; }
+.sales-detail-receipt-number, .sales-detail-journal { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.sales-detail-receipt-number span, .sales-detail-journal span { color:var(--muted); font-size:10px; }
+.sales-detail-receipt-number strong, .sales-detail-journal strong { color:var(--ink); font-size:11px; }
+.sales-detail-summary { display:grid; gap:8px; padding:13px; border-radius:12px; background:#f7faf7; }
+.sales-detail-summary div { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--muted); font-size:11px; }
+.sales-detail-summary strong { color:var(--ink); font-size:11px; font-variant-numeric:tabular-nums; }
+.sales-detail-summary .sales-detail-grand { padding-top:8px; border-top:1px solid #dfe8e1; color:var(--ink); font-size:13px; font-weight:850; }
+.sales-detail-summary .sales-detail-grand strong { color:var(--forest); font-size:18px; }
+.sales-detail-lines { display:grid; gap:8px; padding:11px 0; border-block:1px dashed #d6dfd8; }
+.sales-detail-lines div { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; color:var(--text); font-size:11px; }
+.sales-detail-lines strong { color:var(--ink); white-space:nowrap; font-variant-numeric:tabular-nums; }
+@media (max-width:560px) {
+  .sales-history-heading { align-items:flex-start; }
+  .sales-detail-card { padding:15px; }
+}
