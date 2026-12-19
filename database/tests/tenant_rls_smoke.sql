@@ -29,7 +29,7 @@ BEGIN
         RAISE EXCEPTION 'Cross-tenant membership rows are visible';
     END IF;
 END;
-$;
+$$;
 
 UPDATE products
    SET selling_price = 12.50
@@ -56,5 +56,5 @@ BEGIN
         NULL;
     END;
 END;
-$;
+$$;
 ROLLBACK;
