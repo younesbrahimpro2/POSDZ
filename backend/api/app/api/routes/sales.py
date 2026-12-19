@@ -1,7 +1,6 @@
 import hashlib
 import json
 from collections import defaultdict
-from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -393,6 +392,11 @@ async def checkout_sale(
         for item in payload.items
     ]
     totals = calculate_sale(sale_lines)
+    if totals.total_amount <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="A completed sale must have a positive total",
+        )
     payment_total = money(sum((payment.amount for payment in payload.payments), Decimal("0")))
     if payment_total != totals.total_amount:
         raise HTTPException(
@@ -594,8 +598,7 @@ async def checkout_sale(
                 },
             )
 
-        for index, item in enumerate(payload.items, start=1):
-            product_id = item.product_id
+        for index, product_id in enumerate(product_ids, start=1):
             balance_after = stock_before[product_id] - quantities[product_id]
             await db.execute(
                 text("""
@@ -614,16 +617,17 @@ async def checkout_sale(
                     "organization_id": organization_id,
                     "product_id": product_id,
                     "warehouse_id": payload.warehouse_id,
-                    "quantity_delta": -item.quantity,
+                    "quantity_delta": -quantities[product_id],
                     "unit_cost": unit_costs[product_id],
                     "sale_id": sale_id,
-                    "idempotency_key": f"sale:{sale_id}:line:{index}",
+                    "idempotency_key": f"sale:{sale_id}:product:{index}",
                     "created_by": principal.user_id,
                     "device_id": None,
                     "reason": f"Sale {receipt_number}",
                     "balance_after": balance_after,
                 },
             )
+
 
         payment_account_totals: dict[UUID, Decimal] = defaultdict(lambda: Decimal("0"))
         for index, payment in enumerate(payload.payments, start=1):
