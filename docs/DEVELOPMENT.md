@@ -39,6 +39,11 @@ At repo root run `pnpm install` then `pnpm --filter @posdz/admin-web dev`. Open 
 
 ## Authentication endpoints currently implemented
 - POST /api/v1/auth/organizations — atomic organisation, first branch, owner account and audit/outbox creation.
+- GET/POST /api/v1/cash/registers — list or create cash registers.
+- GET /api/v1/cash/sessions/open — list active cashier sessions.
+- POST /api/v1/cash/sessions/open — open an idempotent cash session (`Idempotency-Key` required).
+- POST /api/v1/cash/sessions/{id}/movements — record cash-in/out, float or cash-drop (idempotency key required).
+- POST /api/v1/cash/sessions/{id}/close — reconcile counted closing cash against expected balance.
 - POST /api/v1/auth/login — email/password plus organisation ID; issues a short-lived access token and HttpOnly refresh cookie.
 - POST /api/v1/auth/refresh — rotates the refresh token and CSRF token.
 - POST /api/v1/auth/logout — revokes the refresh session.
