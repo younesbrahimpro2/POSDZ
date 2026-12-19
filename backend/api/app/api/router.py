@@ -11,6 +11,7 @@ from app.api.routes import (
     products,
     purchases,
     sales,
+    supplier_payments,
 )
 
 api_router = APIRouter()
@@ -22,5 +23,6 @@ api_router.include_router(branches.router)
 api_router.include_router(categories.router)
 api_router.include_router(products.router)
 api_router.include_router(purchases.router)
+api_router.include_router(supplier_payments.router)
 api_router.include_router(sales.router)
 api_router.include_router(cash.router)
