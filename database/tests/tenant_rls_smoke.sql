@@ -41,6 +41,25 @@ BEGIN
     IF (SELECT count(*) FROM organization_accounting_mappings) <> 1 THEN
         RAISE EXCEPTION 'RLS did not isolate accounting mappings';
     END IF;
+    IF (SELECT count(*) FROM suppliers) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate suppliers';
+    END IF;
+
+    IF (SELECT count(*) FROM purchases) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate purchase orders';
+    END IF;
+
+    IF (SELECT count(*) FROM purchase_items) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate purchase items';
+    END IF;
+
+    IF (SELECT count(*) FROM purchase_receipts) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate purchase receipts';
+    END IF;
+
+    IF (SELECT count(*) FROM purchase_receipt_items) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate purchase receipt items';
+    END IF;
 
     IF EXISTS (
         SELECT 1 FROM memberships
@@ -404,5 +423,29 @@ BEGIN
     END IF;
 END;
 $sale$;
+
+
+
+DO $purchase$
+BEGIN
+    BEGIN
+        UPDATE purchase_receipts
+           SET supplier_delivery_note = 'Should not be allowed'
+         WHERE id = '11111111-1111-4111-8111-111111115006';
+        RAISE EXCEPTION 'Purchase receipt history should be immutable';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        UPDATE purchase_receipt_items
+           SET quantity_received = 2.000
+         WHERE id = '11111111-1111-4111-8111-111111115007';
+        RAISE EXCEPTION 'Purchase receipt lines should be immutable';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+END;
+$purchase$;
 
 ROLLBACK;
