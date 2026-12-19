@@ -433,7 +433,7 @@ BEGIN
            SET supplier_delivery_note = 'Should not be allowed'
          WHERE id = '11111111-1111-4111-8111-111111115006';
         RAISE EXCEPTION 'Purchase receipt history should be immutable';
-    EXCEPTION WHEN check_violation THEN
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN
         NULL;
     END;
 
@@ -442,7 +442,7 @@ BEGIN
            SET quantity_received = 2.000
          WHERE id = '11111111-1111-4111-8111-111111115007';
         RAISE EXCEPTION 'Purchase receipt lines should be immutable';
-    EXCEPTION WHEN check_violation THEN
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN
         NULL;
     END;
 END;
