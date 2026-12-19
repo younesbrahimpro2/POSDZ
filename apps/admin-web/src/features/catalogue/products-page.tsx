@@ -18,6 +18,7 @@ type Product = {
 };
 type ProductList = { items: Product[]; page: number; page_size: number; total: number };
 type Category = { id: string; name: string; code: string | null; is_active: boolean };
+type TaxRule = { id: string; code: string; label: string; rate: string; valid_from: string; valid_until: string | null; is_active: boolean };
 
 const copy: Record<Locale, Record<string, string>> = {
   ar: {
@@ -47,7 +48,7 @@ const copy: Record<Locale, Record<string, string>> = {
     created: "Produit enregistré.", createFailed: "Impossible d'enregistrer le produit.",
     listFailed: "Impossible de charger les produits.", required: "Veuillez remplir les champs obligatoires.",
     addTitle: "Nouveau produit", noBarcode: "Sans code-barres",
-    category: "Catégorie", noCategory: "Sans catégorie", addCategory: "Créer une catégorie",
+    category: "Catégorie", noCategory: "Sans catégorie", taxRule: "Règle fiscale", noTaxRule: "Sans taxe", addCategory: "Créer une catégorie",
     categoryName: "Nom de la catégorie", categoryCode: "Code de catégorie",
     saveCategory: "Enregistrer la catégorie", categoryCreated: "Catégorie créée",
     categoryFailed: "Impossible de créer la catégorie",
@@ -65,7 +66,7 @@ const copy: Record<Locale, Record<string, string>> = {
     created: "Product saved.", createFailed: "Could not save the product.",
     listFailed: "Could not load products.", required: "Complete the required fields.",
     addTitle: "Add a new product", noBarcode: "No barcode",
-    category: "Category", noCategory: "No category", addCategory: "Create category",
+    category: "Category", noCategory: "No category", taxRule: "Tax rule", noTaxRule: "No tax rule", addCategory: "Create category",
     categoryName: "Category name", categoryCode: "Category code",
     saveCategory: "Save category", categoryCreated: "Category created",
     categoryFailed: "Could not create the category",
@@ -108,6 +109,8 @@ export function ProductsPage({ locale }: Props) {
   const { apiFetch } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [taxRules, setTaxRules] = useState<TaxRule[]>([]);
+  const [selectedTaxRuleId, setSelectedTaxRuleId] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [categoryFormOpen, setCategoryFormOpen] = useState(false);
   const [categoryName, setCategoryName] = useState("");
@@ -191,6 +194,7 @@ export function ProductsPage({ locale }: Props) {
       if (barcode.trim()) payload.barcode = barcode.trim();
       if (costPrice.trim()) payload.cost_price = costPrice.trim();
       if (selectedCategoryId) payload.category_id = selectedCategoryId;
+      if (selectedTaxRuleId) payload.tax_rule_id = selectedTaxRuleId;
 
       const response = await apiFetch("/products", {
         method: "POST",
@@ -214,6 +218,7 @@ export function ProductsPage({ locale }: Props) {
       setSellingPrice("");
       setCostPrice("");
       setSelectedCategoryId("");
+      setSelectedTaxRuleId("");
       setFormOpen(false);
       setSuccess(t.created);
       setPage(1);
@@ -285,6 +290,24 @@ export function ProductsPage({ locale }: Props) {
     }
   }
 
+  useEffect(() => {
+    let active = true;
+    apiFetch("/accounting/tax-rules")
+      .then(async (response) => {
+        if (!response.ok) throw new Error(t.categoryFailed);
+        return (await response.json()) as TaxRule[];
+      })
+      .then((result) => {
+        if (active) setTaxRules(result.filter((rule) => rule.is_active));
+      })
+      .catch(() => {
+        if (active) setTaxRules([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiFetch, reload, t.categoryFailed]);
+
   const pageCount = Math.max(1, Math.ceil(total / 25));
 
   return (
@@ -339,6 +362,20 @@ export function ProductsPage({ locale }: Props) {
               </button>
             </div>
           )}
+          <div className="product-category-picker">
+            <label>
+              {t.taxRule}
+              <select value={selectedTaxRuleId}
+                onChange={(event) => setSelectedTaxRuleId(event.target.value)}>
+                <option value="">{t.noTaxRule}</option>
+                {taxRules.map((rule) => (
+                  <option key={rule.id} value={rule.id}>
+                    {rule.label} ({rule.code}) — {rule.rate}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <div className="product-form-grid">
             <label>
               {t.sku}
