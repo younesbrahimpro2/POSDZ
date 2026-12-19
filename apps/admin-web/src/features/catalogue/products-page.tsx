@@ -83,22 +83,22 @@ function formatDzd(value: string, locale: Locale) {
   const integerText = new Intl.NumberFormat(localeName, {
     maximumFractionDigits: 0,
     useGrouping: true,
-  }).format(negative ? -wholeValue : wholeValue);
+  }).format(wholeValue);
 
   const template = new Intl.NumberFormat(localeName, {
     style: "currency",
     currency: "DZD",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).formatToParts(0);
+  }).formatToParts(negative ? -0 : 0);
   const numericTypes = new Set(["integer", "group", "decimal", "fraction"]);
   const firstNumeric = template.findIndex((part) => numericTypes.has(part.type));
-  const lastNumeric = template.findLastIndex((part) => numericTypes.has(part.type));
+  const reverseOffset = [...template].reverse().findIndex((part) => numericTypes.has(part.type));
+  const lastNumeric = template.length - 1 - reverseOffset;
   const prefix = template.slice(0, firstNumeric).map((part) => part.value).join("");
   const suffix = template.slice(lastNumeric + 1).map((part) => part.value).join("");
   const decimal = template.find((part) => part.type === "decimal")?.value ?? ".";
-  const sign = negative && wholeValue === 0n ? "-" : "";
-  return prefix + sign + integerText.replace(/^-/, "") + decimal + fraction + suffix;
+  return prefix + integerText + decimal + fraction + suffix;
 }
 
 type Props = { locale: Locale };
