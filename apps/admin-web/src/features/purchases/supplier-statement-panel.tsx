@@ -256,6 +256,10 @@ export function SupplierStatementPanel({
     return sessions.filter((session) => registerIds.has(session.register_id));
   }, [branchId, registers, sessions]);
 
+  const effectiveSessionId = availableSessions.some((item) => item.id === sessionId)
+    ? sessionId
+    : availableSessions[0]?.id ?? "";
+
   const allocationTotal = useMemo(() => {
     let total = 0n;
     for (const receipt of availableReceipts) {
@@ -269,15 +273,6 @@ export function SupplierStatementPanel({
     }
     return total;
   }, [amounts, availableReceipts]);
-
-  useEffect(() => {
-    if (method === "cash") {
-      const existing = availableSessions.some((item) => item.id === sessionId);
-      if (!existing) setSessionId(availableSessions[0]?.id ?? "");
-    } else {
-      setSessionId("");
-    }
-  }, [availableSessions, method, sessionId]);
 
   function updateAmount(receiptId: string, value: string) {
     idempotencyKey.current = null;
@@ -294,7 +289,7 @@ export function SupplierStatementPanel({
       setError(t.bankReference);
       return;
     }
-    if (method === "cash" && !sessionId) {
+    if (method === "cash" && !effectiveSessionId) {
       setError(t.required);
       return;
     }
@@ -324,7 +319,7 @@ export function SupplierStatementPanel({
           body: JSON.stringify({
             branch_id: branchId,
             payment_method: method,
-            cash_session_id: method === "cash" ? sessionId : null,
+            cash_session_id: method === "cash" ? effectiveSessionId : null,
             reference: method === "bank_transfer" ? reference.trim() : reference.trim() || null,
             amount: fromMinorUnits(allocationTotal),
             allocations,
@@ -429,7 +424,7 @@ export function SupplierStatementPanel({
                   </label>
                 ) : (
                   <label>{t.cashSession}
-                    <select value={sessionId} onChange={(event) => {
+                    <select value={effectiveSessionId} onChange={(event) => {
                       idempotencyKey.current = null;
                       setSessionId(event.target.value);
                     }} required>
@@ -473,7 +468,7 @@ export function SupplierStatementPanel({
               </div>
               <button className="primary-button" disabled={
                 saving || loading || allocationTotal === null || allocationTotal <= 0n
-                || !branchId || (method === "cash" && !sessionId)
+                || !branchId || (method === "cash" && !effectiveSessionId)
                 || (method === "bank_transfer" && !reference.trim())
               }>
                 <Banknote size={15} />{saving ? t.saving : t.pay}
