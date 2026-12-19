@@ -31,6 +31,14 @@ IdempotencyHeader = Annotated[
 ]
 
 
+def _supplier_receipt_outstanding(
+    receipt_total: Decimal,
+    returned_amount: Decimal,
+    paid_amount: Decimal,
+) -> Decimal:
+    return money(receipt_total - returned_amount - paid_amount)
+
+
 def _fingerprint(payload: SupplierPaymentCreateRequest) -> str:
     data = {
         "branch_id": str(payload.branch_id),
@@ -416,8 +424,10 @@ async def create_supplier_payment(
                 receipt["id"],
                 Decimal("0"),
             )
-            outstanding = money(
-                Decimal(receipt["total_amount"]) - already_paid - already_returned
+            outstanding = _supplier_receipt_outstanding(
+                Decimal(receipt["total_amount"]),
+                already_returned,
+                already_paid,
             )
             allocation = requested_allocations[receipt["id"]]
             if outstanding <= 0:
