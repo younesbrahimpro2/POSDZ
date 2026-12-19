@@ -5,6 +5,7 @@ import {
   Check, ChevronDown, FileText, Plus, RefreshCw, Truck, Warehouse, X,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-provider";
+import { SupplierStatementPanel } from "@/features/purchases/supplier-statement-panel";
 
 type Locale = "ar" | "fr" | "en";
 type Branch = { id: string; code: string; name: string; is_active: boolean };
@@ -217,6 +218,9 @@ export function PurchasesPage({ locale }: Props) {
   const t = messages[locale];
   const { apiFetch, user } = useAuth();
   const canWrite = ["owner", "admin", "manager", "stock_manager"].includes(user?.role ?? "");
+  const canSettle = ["owner", "admin", "manager", "accountant"].includes(user?.role ?? "");
+  const canCashSettle = ["owner", "admin", "manager"].includes(user?.role ?? "");
+  const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -577,9 +581,29 @@ export function PurchasesPage({ locale }: Props) {
             <strong>{supplier.legal_name}</strong>
             <span>{supplier.code}</span>
             {supplier.phone ? <small dir="ltr">{supplier.phone}</small> : null}
+            <button className="purchases-statement-link" type="button"
+              onClick={() => setSelectedSupplier(supplier)}>
+              {locale === "ar" ? "كشف الحساب والتسديد" : locale === "fr" ? "Relevé et règlement" : "Statement & payment"}
+            </button>
           </article>
         ))}
       </div>
+
+      {selectedSupplier ? (
+        <SupplierStatementPanel
+          key={selectedSupplier.id}
+          supplier={{
+            id: selectedSupplier.id,
+            code: selectedSupplier.code,
+            legal_name: selectedSupplier.legal_name,
+          }}
+          branches={branches}
+          locale={locale}
+          canSettle={canSettle}
+          canCashSettle={canCashSettle}
+          onClose={() => setSelectedSupplier(null)}
+        />
+      ) : null}
 
       <div className="purchases-layout">
         <div className="purchases-left-column">
