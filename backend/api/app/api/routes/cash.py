@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import Principal, require_permission
-from app.core.database import get_db
+from app.core.database import get_db, set_tenant_context
 from app.schemas.cash import (
     CashMovementCreateRequest,
     CashMovementResponse,
@@ -78,6 +78,7 @@ async def _session_response(
     organization_id: UUID,
     row: dict,
 ) -> CashSessionResponse:
+    await set_tenant_context(db, organization_id)
     expected = await _expected_cash_balance(db, organization_id, row["id"])
     counted = row["counted_closing_amount"]
     difference = (Decimal(counted) - expected) if counted is not None else None
@@ -370,6 +371,7 @@ async def open_cash_session(
             detail="This register already has an open session or the idempotency key was reused",
         ) from exc
 
+    await set_tenant_context(db, principal.organization_id, principal.user_id)
     stored = await db.execute(
         text("""
             SELECT id, register_id, status, opening_amount, expected_closing_amount,
@@ -592,6 +594,7 @@ async def close_cash_session(
     )
     await db.commit()
 
+    await set_tenant_context(db, principal.organization_id, principal.user_id)
     closed_result = await db.execute(
         text("""
             SELECT session.id, session.register_id, register.name AS register_name,
