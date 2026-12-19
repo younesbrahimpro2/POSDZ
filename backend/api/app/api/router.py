@@ -9,6 +9,7 @@ from app.api.routes import (
     health,
     inventory,
     products,
+    purchases,
     sales,
 )
 
@@ -20,5 +21,6 @@ api_router.include_router(accounting.router)
 api_router.include_router(branches.router)
 api_router.include_router(categories.router)
 api_router.include_router(products.router)
+api_router.include_router(purchases.router)
 api_router.include_router(sales.router)
 api_router.include_router(cash.router)
