@@ -20,7 +20,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "catalogue:read", "catalogue:write",
         "inventory:read", "inventory:write",
         "sales:read", "sales:write", "sales:void",
-        "cash:read", "cash:write",
+        "cash:read", "cash:write", "cash:register:write",
         "purchases:read", "purchases:write",
         "reports:read", "finance:read",
     }),
