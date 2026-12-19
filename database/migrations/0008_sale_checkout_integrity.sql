@@ -3,6 +3,31 @@
 ALTER TABLE sales
     ADD COLUMN request_fingerprint CHAR(64);
 
+ALTER TABLE sales
+    ADD COLUMN warehouse_id UUID,
+    ADD COLUMN total_cost NUMERIC(18, 2) NOT NULL DEFAULT 0 CHECK (total_cost >= 0),
+    ADD COLUMN journal_entry_id UUID;
+
+ALTER TABLE sales
+    ADD CONSTRAINT sales_warehouse_org_fk
+        FOREIGN KEY (warehouse_id, organization_id)
+        REFERENCES warehouses(id, organization_id) ON DELETE RESTRICT,
+    ADD CONSTRAINT sales_journal_entry_org_fk
+        FOREIGN KEY (journal_entry_id, organization_id)
+        REFERENCES journal_entries(id, organization_id) ON DELETE RESTRICT,
+    ADD CONSTRAINT completed_sales_require_posting_check
+        CHECK (
+            status <> 'completed'
+            OR (
+                warehouse_id IS NOT NULL
+                AND journal_entry_id IS NOT NULL
+                AND receipt_number IS NOT NULL
+            )
+        );
+
+ALTER TABLE sale_items
+    ADD COLUMN tax_code_snapshot TEXT;
+
 ALTER TABLE payments
     ADD COLUMN confirmation_mode TEXT NOT NULL DEFAULT 'manual'
         CHECK (confirmation_mode IN ('manual', 'provider')),
