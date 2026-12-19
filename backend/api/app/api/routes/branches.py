@@ -18,7 +18,7 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
 @router.get("", response_model=list[BranchResponse], summary="List organisation branches")
 async def list_branches(
     db: DbSession,
-    principal: Annotated[Principal, Depends(require_permission("cash:read"))],
+    principal: Annotated[Principal, Depends(require_permission("organization:read"))],
 ):
     result = await db.execute(
         text("""
