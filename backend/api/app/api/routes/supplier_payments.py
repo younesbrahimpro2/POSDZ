@@ -372,27 +372,30 @@ async def create_supplier_payment(
                           FROM purchase_receipts AS receipt
                          WHERE receipt.organization_id = :organization_id
                            AND receipt.supplier_id = :supplier_id
-                    ), 0)
-                    - COALESCE((
+                    ), 0) AS total_receipts,
+                    COALESCE((
                         SELECT SUM(supplier_return.total_amount)
                           FROM supplier_returns AS supplier_return
                          WHERE supplier_return.organization_id = :organization_id
                            AND supplier_return.supplier_id = :supplier_id
-                    ), 0)
-                    - COALESCE((
+                    ), 0) AS total_returns,
+                    COALESCE((
                         SELECT SUM(allocation.amount)
                           FROM supplier_payment_allocations AS allocation
                          WHERE allocation.organization_id = :organization_id
                            AND allocation.supplier_id = :supplier_id
-                    ), 0) AS outstanding_amount
+                    ), 0) AS total_paid
             """),
             {
                 "organization_id": organization_id,
                 "supplier_id": supplier_id,
             },
         )
-        supplier_outstanding = Decimal(
-            supplier_balance_result.scalar_one()
+        supplier_balance = supplier_balance_result.mappings().one()
+        supplier_outstanding = _supplier_total_outstanding(
+            Decimal(supplier_balance["total_receipts"]),
+            Decimal(supplier_balance["total_returns"]),
+            Decimal(supplier_balance["total_paid"]),
         )
         if payload.amount > supplier_outstanding:
             raise HTTPException(
