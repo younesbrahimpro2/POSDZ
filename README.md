@@ -16,7 +16,7 @@ POSDZ is the working repository for Smart Retail DZ, a hybrid local-and-cloud re
 - Cash registers, idempotent cashier sessions, cash movements and reconciliation.
 - Branches, warehouses, derived inventory balances and idempotent stock count adjustments.
 - Chart of accounts, sale-posting mappings, effective-dated tax rules and accounting periods.
-- Browser POS: searchable catalogue, cart, split cash/bank-transfer/TPE payment records, atomic checkout and printable receipt.
+- Browser POS: searchable catalogue, cart, split cash/bank-transfer/TPE payment records, atomic checkout and printable receipt. Sales history includes completed receipts, payment details, journal reference and reprint.
 - Checkout coordinates sale snapshots, payment records, stock decrements, balanced journal posting, audit and outbox in one PostgreSQL transaction.
 - Tenant RLS, append-only inventory/cash/price history and immutable completed sales and posted journals.
 - FastAPI modular monolith, exact-decimal domain functions, local Docker Compose PostgreSQL and GitHub Actions quality gates.
