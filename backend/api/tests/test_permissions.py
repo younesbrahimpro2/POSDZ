@@ -1,0 +1,43 @@
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException
+
+from app.api.dependencies import Principal, ROLE_PERMISSIONS, require_permission
+
+
+def make_principal(role: str) -> Principal:
+    return Principal(
+        user_id=uuid4(),
+        organization_id=uuid4(),
+        session_id=uuid4(),
+        email="operator@example.test",
+        full_name="Test Operator",
+        role=role,
+        organization_name="Test Organisation",
+    )
+
+
+@pytest.mark.asyncio
+async def test_owner_can_access_catalogue_write() -> None:
+    principal = make_principal("owner")
+    dependency = require_permission("catalogue:write")
+
+    assert await dependency(principal) == principal
+
+
+@pytest.mark.asyncio
+async def test_cashier_cannot_access_finance_write() -> None:
+    principal = make_principal("cashier")
+    dependency = require_permission("finance:write")
+
+    with pytest.raises(HTTPException) as error:
+        await dependency(principal)
+
+    assert error.value.status_code == 403
+
+
+def test_all_schema_roles_have_explicit_permission_sets() -> None:
+    expected = {"owner", "admin", "manager", "cashier", "stock_manager", "accountant", "viewer"}
+
+    assert set(ROLE_PERMISSIONS) == expected
