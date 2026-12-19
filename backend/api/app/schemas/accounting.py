@@ -71,3 +71,52 @@ class AccountingMappingResponse(BaseModel):
     inventory_account_id: UUID
     cost_of_goods_sold_account_id: UUID
     updated_at: datetime
+
+from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
+
+from pydantic import model_validator
+
+
+class TaxRuleCreateRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    label: str = Field(min_length=2, max_length=160)
+    rate: Decimal = Field(ge=0, le=1)
+    valid_from: date
+    valid_until: date | None = None
+
+    @field_validator("rate", mode="before")
+    @classmethod
+    def reject_float_rate(cls, value):
+        if isinstance(value, float):
+            raise ValueError("Tax rates must be provided as decimal strings")
+        return value
+
+    @field_validator("rate")
+    @classmethod
+    def normalise_rate(cls, value: Decimal) -> Decimal:
+        return value.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
+
+    @field_validator("code", "label")
+    @classmethod
+    def trim_required_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("This field cannot be empty")
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_date_range(self):
+        if self.valid_until is not None and self.valid_until < self.valid_from:
+            raise ValueError("Tax rule end date cannot precede its start date")
+        return self
+
+
+class TaxRuleResponse(BaseModel):
+    id: UUID
+    code: str
+    label: str
+    rate: Decimal
+    valid_from: date
+    valid_until: date | None
+    is_active: bool
