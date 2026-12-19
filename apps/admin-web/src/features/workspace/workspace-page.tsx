@@ -8,12 +8,13 @@ import {
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/features/auth/auth-provider";
 import { ProductsPage } from "@/features/catalogue/products-page";
+import { CashPage } from "@/features/cash/cash-page";
 import ar from "@/i18n/messages/ar.json";
 import fr from "@/i18n/messages/fr.json";
 import en from "@/i18n/messages/en.json";
 
 type Locale = "ar" | "fr" | "en";
-type ModuleKey = "overview" | "pos" | "catalogue" | "inventory" | "purchases" | "sales" | "finance" | "reports" | "settings";
+type ModuleKey = "overview" | "pos" | "cash" | "catalogue" | "inventory" | "purchases" | "sales" | "finance" | "reports" | "settings";
 type MessageKey = keyof typeof ar;
 type Dictionary = Record<MessageKey, string>;
 
@@ -26,6 +27,7 @@ const dictionaries: Record<Locale, Dictionary> = {
 const navigation: Array<{ key: ModuleKey; label: MessageKey; icon: LucideIcon }> = [
   { key: "overview", label: "overview", icon: LayoutDashboard },
   { key: "pos", label: "pos", icon: ShoppingCart },
+  { key: "cash", label: "cash", icon: CreditCard },
   { key: "catalogue", label: "catalogue", icon: Package },
   { key: "inventory", label: "inventory", icon: Boxes },
   { key: "purchases", label: "purchases", icon: Truck },
@@ -282,6 +284,8 @@ export function WorkspacePage() {
                 </section>
               </div>
             </>
+          ) : activeModule === "cash" ? (
+            <CashPage locale={locale} />
           ) : activeModule === "catalogue" ? (
             <ProductsPage locale={locale} />
           ) : (
