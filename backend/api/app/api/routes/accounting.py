@@ -1,0 +1,326 @@
+import json
+from typing import Annotated
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.dependencies import Principal, require_permission
+from app.core.database import get_db
+from app.schemas.accounting import (
+    AccountingAccountCreateRequest,
+    AccountingAccountResponse,
+    AccountingAccountUpdateRequest,
+    AccountingMappingResponse,
+    AccountingMappingUpdateRequest,
+)
+
+router = APIRouter(prefix="/accounting", tags=["accounting"])
+DbSession = Annotated[AsyncSession, Depends(get_db)]
+
+ACCOUNT_MAPPING_CLASSES = {
+    "cash_account_id": "asset",
+    "bank_transfer_account_id": "asset",
+    "tpe_clearing_account_id": "asset",
+    "sales_revenue_account_id": "income",
+    "output_tax_account_id": "liability",
+    "inventory_account_id": "asset",
+    "cost_of_goods_sold_account_id": "expense",
+}
+
+
+async def _write_accounting_event(
+    db: AsyncSession,
+    principal: Principal,
+    subject_type: str,
+    subject_id: UUID,
+    event_type: str,
+    metadata: dict,
+) -> None:
+    await db.execute(
+        text("""
+            INSERT INTO audit_events
+                (organization_id, actor_user_id, action, subject_type, subject_id, metadata)
+            VALUES
+                (:organization_id, :actor_user_id, :action, :subject_type, :subject_id,
+                 CAST(:metadata AS jsonb))
+        """),
+        {
+            "organization_id": principal.organization_id,
+            "actor_user_id": principal.user_id,
+            "action": event_type.lower(),
+            "subject_type": subject_type,
+            "subject_id": subject_id,
+            "metadata": json.dumps(metadata),
+        },
+    )
+    await db.execute(
+        text("""
+            INSERT INTO outbox_events
+                (organization_id, aggregate_type, aggregate_id, event_type, payload)
+            VALUES
+                (:organization_id, :aggregate_type, :aggregate_id, :event_type,
+                 CAST(:payload AS jsonb))
+        """),
+        {
+            "organization_id": principal.organization_id,
+            "aggregate_type": subject_type,
+            "aggregate_id": subject_id,
+            "event_type": event_type,
+            "payload": json.dumps({
+                "organization_id": str(principal.organization_id),
+                "aggregate_id": str(subject_id),
+                **metadata,
+            }),
+        },
+    )
+
+
+@router.get(
+    "/accounts",
+    response_model=list[AccountingAccountResponse],
+    summary="List organisation chart-of-account entries",
+)
+async def list_accounts(
+    db: DbSession,
+    principal: Annotated[Principal, Depends(require_permission("finance:read"))],
+):
+    result = await db.execute(
+        text("""
+            SELECT id, parent_id, account_code, account_name, account_class,
+                   is_postable, is_active, created_at
+              FROM chart_of_accounts
+             WHERE organization_id = :organization_id
+             ORDER BY account_code ASC
+             LIMIT 1000
+        """),
+        {"organization_id": principal.organization_id},
+    )
+    return [AccountingAccountResponse(**dict(row)) for row in result.mappings().all()]
+
+
+@router.post(
+    "/accounts",
+    response_model=AccountingAccountResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a chart-of-account entry",
+)
+async def create_account(
+    payload: AccountingAccountCreateRequest,
+    db: DbSession,
+    principal: Annotated[Principal, Depends(require_permission("finance:write"))],
+):
+    account_id = uuid4()
+    try:
+        result = await db.execute(
+            text("""
+                INSERT INTO chart_of_accounts (
+                    id, organization_id, parent_id, account_code, account_name,
+                    account_class, is_postable
+                )
+                VALUES (
+                    :id, :organization_id, :parent_id, :account_code, :account_name,
+                    :account_class, :is_postable
+                )
+                RETURNING id, parent_id, account_code, account_name, account_class,
+                          is_postable, is_active, created_at
+            """),
+            {
+                "id": account_id,
+                "organization_id": principal.organization_id,
+                **payload.model_dump(),
+            },
+        )
+        row = result.mappings().one()
+        await _write_accounting_event(
+            db,
+            principal,
+            "chart_of_account",
+            account_id,
+            "AccountingAccountCreated",
+            {
+                "account_code": payload.account_code,
+                "account_class": payload.account_class,
+            },
+        )
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Account code or parent account conflicts with existing organisation data",
+        ) from exc
+    return AccountingAccountResponse(**dict(row))
+
+
+@router.patch(
+    "/accounts/{account_id}",
+    response_model=AccountingAccountResponse,
+    summary="Rename or deactivate an account",
+)
+async def update_account(
+    account_id: UUID,
+    payload: AccountingAccountUpdateRequest,
+    db: DbSession,
+    principal: Annotated[Principal, Depends(require_permission("finance:write"))],
+):
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="No fields supplied",
+        )
+    assignments = [f"{column} = :{column}" for column in changes]
+    result = await db.execute(
+        text(f"""
+            UPDATE chart_of_accounts
+               SET {", ".join(assignments)}
+             WHERE id = :account_id AND organization_id = :organization_id
+            RETURNING id, parent_id, account_code, account_name, account_class,
+                      is_postable, is_active, created_at
+        """),
+        {
+            **changes,
+            "account_id": account_id,
+            "organization_id": principal.organization_id,
+        },
+    )
+    row = result.mappings().first()
+    if row is None:
+        await db.rollback()
+        raise HTTPException(status_code=404, detail="Account not found")
+
+    await _write_accounting_event(
+        db,
+        principal,
+        "chart_of_account",
+        account_id,
+        "AccountingAccountUpdated",
+        {"changed_fields": sorted(changes)},
+    )
+    await db.commit()
+    return AccountingAccountResponse(**dict(row))
+
+
+@router.get(
+    "/mapping",
+    response_model=AccountingMappingResponse | None,
+    summary="Read the organisation sale posting map",
+)
+async def get_accounting_mapping(
+    db: DbSession,
+    principal: Annotated[Principal, Depends(require_permission("finance:read"))],
+):
+    result = await db.execute(
+        text("""
+            SELECT id, cash_account_id, bank_transfer_account_id, tpe_clearing_account_id,
+                   sales_revenue_account_id, output_tax_account_id, inventory_account_id,
+                   cost_of_goods_sold_account_id, updated_at
+              FROM organization_accounting_mappings
+             WHERE organization_id = :organization_id
+        """),
+        {"organization_id": principal.organization_id},
+    )
+    row = result.mappings().first()
+    return AccountingMappingResponse(**dict(row)) if row else None
+
+
+@router.put(
+    "/mapping",
+    response_model=AccountingMappingResponse,
+    summary="Configure accounts used when posting sales",
+)
+async def save_accounting_mapping(
+    payload: AccountingMappingUpdateRequest,
+    db: DbSession,
+    principal: Annotated[Principal, Depends(require_permission("finance:write"))],
+):
+    account_ids = {
+        field: getattr(payload, field)
+        for field in ACCOUNT_MAPPING_CLASSES
+        if getattr(payload, field) is not None
+    }
+    expected_ids = set(account_ids.values())
+    result = await db.execute(
+        text("""
+            SELECT id, account_class, is_postable, is_active
+              FROM chart_of_accounts
+             WHERE organization_id = :organization_id
+               AND id = ANY(:account_ids)
+             FOR UPDATE
+        """),
+        {
+            "organization_id": principal.organization_id,
+            "account_ids": list(expected_ids),
+        },
+    )
+    accounts = {row["id"]: dict(row) for row in result.mappings().all()}
+    if set(accounts) != expected_ids:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Every mapped account must belong to this organisation",
+        )
+
+    for field, expected_class in ACCOUNT_MAPPING_CLASSES.items():
+        account_id = getattr(payload, field)
+        if account_id is None:
+            continue
+        account = accounts[account_id]
+        if account["account_class"] != expected_class:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"{field} must reference an {expected_class} account",
+            )
+        if not account["is_active"] or not account["is_postable"]:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"{field} must reference an active postable account",
+            )
+
+    mapping_id = uuid4()
+    params = {
+        "id": mapping_id,
+        "organization_id": principal.organization_id,
+        **payload.model_dump(),
+    }
+    result = await db.execute(
+        text("""
+            INSERT INTO organization_accounting_mappings (
+                id, organization_id, cash_account_id, bank_transfer_account_id,
+                tpe_clearing_account_id, sales_revenue_account_id, output_tax_account_id,
+                inventory_account_id, cost_of_goods_sold_account_id, updated_at
+            )
+            VALUES (
+                :id, :organization_id, :cash_account_id, :bank_transfer_account_id,
+                :tpe_clearing_account_id, :sales_revenue_account_id, :output_tax_account_id,
+                :inventory_account_id, :cost_of_goods_sold_account_id, now()
+            )
+            ON CONFLICT (organization_id)
+            DO UPDATE SET
+                cash_account_id = EXCLUDED.cash_account_id,
+                bank_transfer_account_id = EXCLUDED.bank_transfer_account_id,
+                tpe_clearing_account_id = EXCLUDED.tpe_clearing_account_id,
+                sales_revenue_account_id = EXCLUDED.sales_revenue_account_id,
+                output_tax_account_id = EXCLUDED.output_tax_account_id,
+                inventory_account_id = EXCLUDED.inventory_account_id,
+                cost_of_goods_sold_account_id = EXCLUDED.cost_of_goods_sold_account_id,
+                updated_at = now()
+            RETURNING id, cash_account_id, bank_transfer_account_id, tpe_clearing_account_id,
+                      sales_revenue_account_id, output_tax_account_id, inventory_account_id,
+                      cost_of_goods_sold_account_id, updated_at
+        """),
+        params,
+    )
+    row = result.mappings().one()
+    await _write_accounting_event(
+        db,
+        principal,
+        "accounting_mapping",
+        row["id"],
+        "AccountingMappingUpdated",
+        {"mapped_account_count": len(expected_ids)},
+    )
+    await db.commit()
+    return AccountingMappingResponse(**dict(row))
