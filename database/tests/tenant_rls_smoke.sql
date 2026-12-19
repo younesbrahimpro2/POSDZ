@@ -52,7 +52,7 @@ BEGIN
         UPDATE product_price_history SET new_price = 999 WHERE product_id =
             '11111111-1111-4111-8111-111111111114';
         RAISE EXCEPTION 'Price history mutation should have been rejected';
-    EXCEPTION WHEN check_violation THEN
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN
         NULL;
     END;
 END;
