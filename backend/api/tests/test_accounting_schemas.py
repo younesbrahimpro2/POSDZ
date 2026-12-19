@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from app.schemas.accounting import (
     AccountingAccountCreateRequest,
     AccountingMappingUpdateRequest,
+    AccountingPeriodCreateRequest,
     TaxRuleCreateRequest,
 )
 
@@ -69,4 +70,22 @@ def test_tax_rule_rejects_invalid_effective_date_range() -> None:
             rate="0.190000",
             valid_from=date(2027, 2, 1),
             valid_until=date(2027, 1, 1),
+        )
+
+
+def test_accounting_period_accepts_valid_range() -> None:
+    period = AccountingPeriodCreateRequest(
+        name="FY 2027",
+        starts_on=date(2027, 1, 1),
+        ends_on=date(2027, 12, 31),
+    )
+    assert period.name == "FY 2027"
+
+
+def test_accounting_period_rejects_inverted_range() -> None:
+    with pytest.raises(ValidationError, match="end date cannot precede"):
+        AccountingPeriodCreateRequest(
+            name="Invalid period",
+            starts_on=date(2027, 12, 31),
+            ends_on=date(2027, 1, 1),
         )
