@@ -3,7 +3,7 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 
-from app.api.dependencies import Principal, ROLE_PERMISSIONS, require_permission
+from app.api.dependencies import ROLE_PERMISSIONS, Principal, require_permission
 
 
 def make_principal(role: str) -> Principal:
