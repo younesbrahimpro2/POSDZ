@@ -11,6 +11,7 @@ import { ProductsPage } from "@/features/catalogue/products-page";
 import { CashPage } from "@/features/cash/cash-page";
 import { InventoryPage } from "@/features/inventory/inventory-page";
 import { FinancePage } from "@/features/finance/finance-page";
+import { PosPage } from "@/features/pos/pos-page";
 import ar from "@/i18n/messages/ar.json";
 import fr from "@/i18n/messages/fr.json";
 import en from "@/i18n/messages/en.json";
@@ -286,6 +287,8 @@ export function WorkspacePage() {
                 </section>
               </div>
             </>
+          ) : activeModule === "pos" ? (
+            <PosPage locale={locale} />
           ) : activeModule === "cash" ? (
             <CashPage locale={locale} />
           ) : activeModule === "finance" ? (
