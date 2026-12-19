@@ -124,7 +124,11 @@ async def create_category(
     return CategoryResponse(**dict(row))
 
 
-@router.patch("/{category_id}", response_model=CategoryResponse, summary="Update a product category")
+@router.patch(
+    "/{category_id}",
+    response_model=CategoryResponse,
+    summary="Update a product category",
+)
 async def update_category(
     category_id: UUID,
     payload: CategoryUpdateRequest,
