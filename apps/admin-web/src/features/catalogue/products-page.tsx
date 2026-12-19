@@ -17,6 +17,7 @@ type Product = {
   is_active: boolean;
 };
 type ProductList = { items: Product[]; page: number; page_size: number; total: number };
+type Category = { id: string; name: string; code: string | null; is_active: boolean };
 
 const copy: Record<Locale, Record<string, string>> = {
   ar: {
@@ -46,6 +47,10 @@ const copy: Record<Locale, Record<string, string>> = {
     created: "Produit enregistré.", createFailed: "Impossible d'enregistrer le produit.",
     listFailed: "Impossible de charger les produits.", required: "Veuillez remplir les champs obligatoires.",
     addTitle: "Nouveau produit", noBarcode: "Sans code-barres",
+    category: "Catégorie", noCategory: "Sans catégorie", addCategory: "Créer une catégorie",
+    categoryName: "Nom de la catégorie", categoryCode: "Code de catégorie",
+    saveCategory: "Enregistrer la catégorie", categoryCreated: "Catégorie créée",
+    categoryFailed: "Impossible de créer la catégorie",
   },
   en: {
     title: "Products", subtitle: "Manage items, barcodes and prices.",
@@ -60,6 +65,10 @@ const copy: Record<Locale, Record<string, string>> = {
     created: "Product saved.", createFailed: "Could not save the product.",
     listFailed: "Could not load products.", required: "Complete the required fields.",
     addTitle: "Add a new product", noBarcode: "No barcode",
+    category: "Category", noCategory: "No category", addCategory: "Create category",
+    categoryName: "Category name", categoryCode: "Category code",
+    saveCategory: "Save category", categoryCreated: "Category created",
+    categoryFailed: "Could not create the category",
   },
 };
 
@@ -78,6 +87,12 @@ export function ProductsPage({ locale }: Props) {
   const t = copy[locale];
   const { apiFetch } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const [categoryFormOpen, setCategoryFormOpen] = useState(false);
+  const [categoryName, setCategoryName] = useState("");
+  const [categoryCode, setCategoryCode] = useState("");
+  const [categoryBusy, setCategoryBusy] = useState(false);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
@@ -155,6 +170,7 @@ export function ProductsPage({ locale }: Props) {
       };
       if (barcode.trim()) payload.barcode = barcode.trim();
       if (costPrice.trim()) payload.cost_price = costPrice.trim();
+      if (selectedCategoryId) payload.category_id = selectedCategoryId;
 
       const response = await apiFetch("/products", {
         method: "POST",
@@ -177,6 +193,7 @@ export function ProductsPage({ locale }: Props) {
       setUnitCode("unit");
       setSellingPrice("");
       setCostPrice("");
+      setSelectedCategoryId("");
       setFormOpen(false);
       setSuccess(t.created);
       setPage(1);
@@ -188,6 +205,63 @@ export function ProductsPage({ locale }: Props) {
       setSaveError(error instanceof Error ? error.message : t.createFailed);
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    apiFetch("/categories")
+      .then(async (response) => {
+        if (!response.ok) throw new Error(t.categoryFailed);
+        return (await response.json()) as Category[];
+      })
+      .then((result) => {
+        if (active) setCategories(result);
+      })
+      .catch(() => {
+        if (active) setCategories([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiFetch, reload, t.categoryFailed]);
+
+  async function submitNewCategory() {
+    if (!categoryName.trim()) {
+      setSaveError(t.categoryFailed);
+      return;
+    }
+    setCategoryBusy(true);
+    setSaveError("");
+    try {
+      const response = await apiFetch("/categories", {
+        method: "POST",
+        body: JSON.stringify({
+          name: categoryName.trim(),
+          code: categoryCode.trim() || null,
+        }),
+      });
+      if (!response.ok) {
+        let message = t.categoryFailed;
+        try {
+          const body = (await response.json()) as { detail?: string };
+          if (body.detail) message = body.detail;
+        } catch {
+          // Keep the localised fallback.
+        }
+        throw new Error(message);
+      }
+      const category = (await response.json()) as Category;
+      setCategories((current) => [...current, category].sort((a, b) => a.name.localeCompare(b.name)));
+      setSelectedCategoryId(category.id);
+      setCategoryName("");
+      setCategoryCode("");
+      setCategoryFormOpen(false);
+      setSuccess(t.categoryCreated);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : t.categoryFailed);
+    } finally {
+      setCategoryBusy(false);
     }
   }
 
@@ -213,8 +287,38 @@ export function ProductsPage({ locale }: Props) {
         <form className="product-create-panel" onSubmit={submitProduct}>
           <div className="product-panel-title">
             <h2>{t.addTitle}</h2>
-            <span>DZD</span>
+            <button className="category-toggle" type="button"
+              onClick={() => setCategoryFormOpen((value) => !value)}>
+              {t.addCategory}
+            </button>
           </div>
+          <div className="product-category-picker">
+            <label>
+              {t.category}
+              <select value={selectedCategoryId}
+                onChange={(event) => setSelectedCategoryId(event.target.value)}>
+                <option value="">{t.noCategory}</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>{category.name}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {categoryFormOpen && (
+            <div className="inline-category-form">
+              <label>
+                {t.categoryName}
+                <input value={categoryName} onChange={(event) => setCategoryName(event.target.value)} />
+              </label>
+              <label>
+                {t.categoryCode}
+                <input value={categoryCode} onChange={(event) => setCategoryCode(event.target.value)} dir="ltr" />
+              </label>
+              <button type="button" disabled={categoryBusy} onClick={() => { void submitNewCategory(); }}>
+                {categoryBusy ? t.loading : t.saveCategory}
+              </button>
+            </div>
+          )}
           <div className="product-form-grid">
             <label>
               {t.sku}
