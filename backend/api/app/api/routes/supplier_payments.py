@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import Principal, require_permission, ROLE_PERMISSIONS
+from app.api.dependencies import Principal, ROLE_PERMISSIONS, require_permission
 from app.core.database import get_db
 from app.domain.money import money
 from app.schemas.supplier_payments import (
