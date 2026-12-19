@@ -33,5 +33,5 @@ INSERT INTO cash_sessions (
     id, organization_id, register_id, opened_by, opening_amount, idempotency_key
 )
 VALUES
-    ('11111111-1111-4111-8111-111111111116', '11111111-1111-4111-8111-111111111115', '11111111-1111-4111-8111-111111111115', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 100.00, 'rls-smoke-open-a'),
+    ('11111111-1111-4111-8111-111111111116', '11111111-1111-4111-8111-111111111111', '11111111-1111-4111-8111-111111111115', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 100.00, 'rls-smoke-open-a'),
     ('22222222-2222-4222-8222-222222222227', '22222222-2222-4222-8222-222222222226', '22222222-2222-4222-8222-222222222226', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 200.00, 'rls-smoke-open-b');
