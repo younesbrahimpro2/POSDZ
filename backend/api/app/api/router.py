@@ -1,6 +1,16 @@
 from fastapi import APIRouter
 
-from app.api.routes import accounting, auth, branches, cash, categories, health, inventory, products, sales
+from app.api.routes import (
+    accounting,
+    auth,
+    branches,
+    cash,
+    categories,
+    health,
+    inventory,
+    products,
+    sales,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router)
