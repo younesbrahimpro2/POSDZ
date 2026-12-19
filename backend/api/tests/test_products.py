@@ -40,3 +40,12 @@ def test_product_update_rejects_float_price_input() -> None:
 def test_product_update_rejects_null_selling_price() -> None:
     with pytest.raises(ValidationError, match="selling_price cannot be null"):
         ProductUpdateRequest(selling_price=None)
+
+def test_product_cost_price_preserves_four_decimal_places() -> None:
+    payload = ProductCreateRequest(
+        sku="SKU-COST",
+        name="Cost precision test",
+        selling_price="100.00",
+        cost_price="25.1234",
+    )
+    assert payload.cost_price == Decimal("25.1234")
