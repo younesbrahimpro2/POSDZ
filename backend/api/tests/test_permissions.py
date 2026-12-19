@@ -41,3 +41,22 @@ def test_all_schema_roles_have_explicit_permission_sets() -> None:
     expected = {"owner", "admin", "manager", "cashier", "stock_manager", "accountant", "viewer"}
 
     assert set(ROLE_PERMISSIONS) == expected
+
+@pytest.mark.asyncio
+async def test_cashier_can_operate_sessions_but_cannot_create_registers() -> None:
+    principal = make_principal("cashier")
+    cash_write = require_permission("cash:write")
+    register_write = require_permission("cash:register:write")
+
+    assert await cash_write(principal) == principal
+    with pytest.raises(HTTPException) as error:
+        await register_write(principal)
+    assert error.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_stock_manager_can_read_organisation_branches() -> None:
+    principal = make_principal("stock_manager")
+    dependency = require_permission("organization:read")
+
+    assert await dependency(principal) == principal
