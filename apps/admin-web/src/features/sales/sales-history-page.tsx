@@ -116,23 +116,29 @@ function minorToDecimal(cents: bigint): string {
 
 function formatDzd(value: string, locale: Locale): string {
   const cents = decimalToCents(value);
-  const whole = cents / 100n;
-  const fraction = (cents % 100n).toString().padStart(2, "0");
+  const negative = cents < 0n;
+  const absolute = negative ? -cents : cents;
+  const whole = absolute / 100n;
+  const fraction = (absolute % 100n).toString().padStart(2, "0");
   const localeName = locale === "ar" ? "ar-DZ" : locale === "fr" ? "fr-DZ" : "en-DZ";
-  const parts = new Intl.NumberFormat(localeName, {
+  const formatter = new Intl.NumberFormat(localeName, {
     style: "currency", currency: "DZD", minimumFractionDigits: 2, maximumFractionDigits: 2,
-  }).formatToParts(0);
+  });
+  const parts = formatter.formatToParts(0);
   const numeric = new Set(["integer", "group", "decimal", "fraction"]);
   const first = parts.findIndex((part) => numeric.has(part.type));
   const last = parts.length - 1 - [...parts].reverse().findIndex((part) => numeric.has(part.type));
   const prefix = parts.slice(0, first).map((part) => part.value).join("");
   const suffix = parts.slice(last + 1).map((part) => part.value).join("");
+  const sign = negative
+    ? new Intl.NumberFormat(localeName).formatToParts(-1).find((part) => part.type === "minusSign")?.value ?? "-"
+    : "";
   const separator = parts.find((part) => part.type === "decimal")?.value ?? ".";
   const number = new Intl.NumberFormat(localeName, { maximumFractionDigits: 0 }).format(whole);
   const localFraction = [...fraction].map((digit) =>
     new Intl.NumberFormat(localeName, { useGrouping: false }).format(Number(digit))
   ).join("");
-  return prefix + number + separator + localFraction + suffix;
+  return sign + prefix + number + separator + localFraction + suffix;
 }
 
 type Props = { locale: Locale };
