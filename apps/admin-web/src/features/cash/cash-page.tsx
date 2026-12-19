@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Banknote, CircleDollarSign, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-provider";
 
@@ -137,6 +137,8 @@ export function CashPage({ locale }: Props) {
   const [newRegisterId, setNewRegisterId] = useState("");
   const [openingAmount, setOpeningAmount] = useState("");
   const [busy, setBusy] = useState(false);
+  const openSessionKeyRef = useRef<string | null>(null);
+  const movementKeyRef = useRef<Record<string, string>>({});
   const [movementAmounts, setMovementAmounts] = useState<Record<string, string>>({});
   const [movementReasons, setMovementReasons] = useState<Record<string, string>>({});
   const [movementTypes, setMovementTypes] = useState<Record<string, string>>({});
@@ -216,10 +218,12 @@ export function CashPage({ locale }: Props) {
     setBusy(true);
     setError("");
     setNotice("");
+    const idempotencyKey = openSessionKeyRef.current ?? newIdempotencyKey();
+    openSessionKeyRef.current = idempotencyKey;
     try {
       const response = await apiFetch("/cash/sessions/open", {
         method: "POST",
-        headers: { "Idempotency-Key": newIdempotencyKey() },
+        headers: { "Idempotency-Key": idempotencyKey },
         body: JSON.stringify({
           register_id: newRegisterId,
           opening_amount: openingAmount.trim(),
@@ -230,6 +234,7 @@ export function CashPage({ locale }: Props) {
         throw new Error(body.detail ?? t.failed);
       }
       setOpeningAmount("");
+      openSessionKeyRef.current = null;
       setNotice(t.openSuccess);
       setReload((value) => value + 1);
     } catch (cause) {
@@ -251,10 +256,12 @@ export function CashPage({ locale }: Props) {
     setBusy(true);
     setError("");
     setNotice("");
+    const idempotencyKey = movementKeyRef.current[sessionId] ?? newIdempotencyKey();
+    movementKeyRef.current[sessionId] = idempotencyKey;
     try {
       const response = await apiFetch(`/cash/sessions/${sessionId}/movements`, {
         method: "POST",
-        headers: { "Idempotency-Key": newIdempotencyKey() },
+        headers: { "Idempotency-Key": idempotencyKey },
         body: JSON.stringify({ movement_type: movementType, amount: amount.trim(), reason: reason.trim() }),
       });
       if (!response.ok) {
@@ -263,6 +270,9 @@ export function CashPage({ locale }: Props) {
       }
       setMovementAmounts((current) => ({ ...current, [sessionId]: "" }));
       setMovementReasons((current) => ({ ...current, [sessionId]: "" }));
+      const nextMovementKeys = { ...movementKeyRef.current };
+      delete nextMovementKeys[sessionId];
+      movementKeyRef.current = nextMovementKeys;
       setNotice(t.movementSuccess);
       setReload((value) => value + 1);
     } catch (cause) {
@@ -371,14 +381,14 @@ export function CashPage({ locale }: Props) {
         </div>
         <div className="cash-form-grid">
           <label>{t.register}
-            <select value={newRegisterId} onChange={(event) => setNewRegisterId(event.target.value)} required>
+            <select value={newRegisterId} onChange={(event) => { setNewRegisterId(event.target.value); openSessionKeyRef.current = null; }} required>
               {registers.map((register) => (
                 <option key={register.id} value={register.id}>{register.name} ({register.code})</option>
               ))}
             </select>
           </label>
           <label>{t.openingAmount}
-            <input value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)}
+            <input value={openingAmount} onChange={(event) => { setOpeningAmount(event.target.value); openSessionKeyRef.current = null; }}
               inputMode="decimal" placeholder="0.00" required />
           </label>
         </div>
@@ -409,17 +419,17 @@ export function CashPage({ locale }: Props) {
               <form className="cash-inline-form" onSubmit={(event) => recordMovement(event, session.id)}>
                 <h3>{t.movementTitle}</h3>
                 <select value={movementTypes[session.id] ?? "cash_in"}
-                  onChange={(event) => setMovementTypes((current) => ({ ...current, [session.id]: event.target.value }))}>
+                  onChange={(event) => { setMovementTypes((current) => ({ ...current, [session.id]: event.target.value })); const keys = { ...movementKeyRef.current }; delete keys[session.id]; movementKeyRef.current = keys; }}>
                   <option value="cash_in">{t.cashIn}</option>
                   <option value="cash_out">{t.cashOut}</option>
                   <option value="float">{t.float}</option>
                   <option value="cash_drop">{t.cashDrop}</option>
                 </select>
                 <input value={movementAmounts[session.id] ?? ""}
-                  onChange={(event) => setMovementAmounts((current) => ({ ...current, [session.id]: event.target.value }))}
+                  onChange={(event) => { setMovementAmounts((current) => ({ ...current, [session.id]: event.target.value })); const keys = { ...movementKeyRef.current }; delete keys[session.id]; movementKeyRef.current = keys; }}
                   inputMode="decimal" placeholder={t.amount} aria-label={t.amount} />
                 <input value={movementReasons[session.id] ?? ""}
-                  onChange={(event) => setMovementReasons((current) => ({ ...current, [session.id]: event.target.value }))}
+                  onChange={(event) => { setMovementReasons((current) => ({ ...current, [session.id]: event.target.value })); const keys = { ...movementKeyRef.current }; delete keys[session.id]; movementKeyRef.current = keys; }}
                   placeholder={t.reason} aria-label={t.reason} />
                 <button className="auth-secondary cash-action-button" disabled={busy}>{t.recordMovement}</button>
               </form>
