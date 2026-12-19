@@ -11,6 +11,7 @@ from app.api.routes import (
     products,
     purchases,
     sales,
+    stock_transfers,
     supplier_payments,
 )
 
@@ -24,5 +25,6 @@ api_router.include_router(categories.router)
 api_router.include_router(products.router)
 api_router.include_router(purchases.router)
 api_router.include_router(supplier_payments.router)
+api_router.include_router(stock_transfers.router)
 api_router.include_router(sales.router)
 api_router.include_router(cash.router)
