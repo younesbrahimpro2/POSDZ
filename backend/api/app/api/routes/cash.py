@@ -173,7 +173,7 @@ async def list_cash_registers(
 async def create_cash_register(
     payload: CashRegisterCreateRequest,
     db: DbSession,
-    principal: Annotated[Principal, Depends(require_permission("cash:write"))],
+    principal: Annotated[Principal, Depends(require_permission("cash:register:write"))],
 ):
     register_id = uuid4()
     try:
