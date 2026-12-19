@@ -279,26 +279,6 @@ async def checkout_sale(
             )
         return await _get_sale_response(db, organization_id, existing["id"])
 
-    warehouse_result = await db.execute(
-        text("""
-            SELECT id, branch_id
-              FROM warehouses
-             WHERE id = :warehouse_id
-               AND organization_id = :organization_id
-               AND is_active = TRUE
-             FOR UPDATE
-        """),
-        {"warehouse_id": payload.warehouse_id, "organization_id": organization_id},
-    )
-    warehouse = warehouse_result.mappings().first()
-    if warehouse is None:
-        raise HTTPException(status_code=404, detail="Active warehouse not found")
-    if warehouse["branch_id"] != cash_session["branch_id"]:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="The selected warehouse does not belong to the cashier register branch",
-        )
-
     product_ids = sorted({item.product_id for item in payload.items}, key=str)
     product_result = await db.execute(
         text("""
@@ -335,6 +315,37 @@ async def checkout_sale(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"No active tax rule is effective for product {product['sku']}",
             )
+
+    # Keep product-before-warehouse lock order consistent with inventory adjustments.
+    warehouse_result = await db.execute(
+        text("""
+            SELECT id, branch_id
+              FROM warehouses
+             WHERE id = :warehouse_id
+               AND organization_id = :organization_id
+               AND is_active = TRUE
+             FOR UPDATE
+        """),
+        {"warehouse_id": payload.warehouse_id, "organization_id": organization_id},
+    )
+    warehouse = warehouse_result.mappings().first()
+    if warehouse is None:
+        raise HTTPException(status_code=404, detail="Active warehouse not found")
+    if warehouse["branch_id"] != cash_session["branch_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The selected warehouse does not belong to the cashier register branch",
+        )
+
+    # Product locks serialize identical checkout retries even when different sessions are used.
+    existing = await find_existing_sale()
+    if existing is not None:
+        if existing["request_fingerprint"] != fingerprint:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Idempotency key was already used with a different checkout request",
+            )
+        return await _get_sale_response(db, organization_id, existing["id"])
 
     organization_result = await db.execute(
         text("""
