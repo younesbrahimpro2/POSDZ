@@ -51,6 +51,28 @@ async def _lock_idempotency_key(
     )
 
 
+def _validate_purchase_cancellation(
+    purchase_status: str,
+    received_quantity: Decimal,
+    has_receipt: bool,
+) -> None:
+    if purchase_status not in {"draft", "ordered"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only draft or confirmed orders with no received goods can be cancelled",
+        )
+    if received_quantity > 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A purchase order with received quantities cannot be cancelled",
+        )
+    if has_receipt:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A purchase order with a posted receipt cannot be cancelled",
+        )
+
+
 def _purchase_fingerprint(payload: PurchaseCreateRequest) -> str:
     return _fingerprint({
         "branch_id": str(payload.branch_id),
@@ -572,12 +594,6 @@ async def cancel_purchase_order(
         if purchase["status"] == "cancelled":
             await db.commit()
             return await _purchase_detail(db, organization_id, purchase_id)
-        if purchase["status"] not in {"draft", "ordered"}:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Only draft or confirmed orders with no received goods can be cancelled",
-            )
-
         received_result = await db.execute(
             text("""
                 SELECT COALESCE(SUM(quantity_received), 0)
@@ -587,11 +603,7 @@ async def cancel_purchase_order(
             """),
             {"purchase_id": purchase_id, "organization_id": organization_id},
         )
-        if Decimal(received_result.scalar_one()) > 0:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="A purchase order with received quantities cannot be cancelled",
-            )
+        received_quantity = Decimal(received_result.scalar_one())
 
         receipt_result = await db.execute(
             text("""
@@ -604,11 +616,11 @@ async def cancel_purchase_order(
             """),
             {"purchase_id": purchase_id, "organization_id": organization_id},
         )
-        if receipt_result.scalar_one():
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="A purchase order with a posted receipt cannot be cancelled",
-            )
+        _validate_purchase_cancellation(
+            purchase["status"],
+            received_quantity,
+            bool(receipt_result.scalar_one()),
+        )
 
         await db.execute(
             text("""
