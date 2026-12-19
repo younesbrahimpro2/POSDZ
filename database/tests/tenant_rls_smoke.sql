@@ -35,7 +35,7 @@ UPDATE products
    SET selling_price = 12.50
  WHERE id = '11111111-1111-4111-8111-111111111114';
 
-DO $
+DO $$
 BEGIN
     IF (SELECT count(*) FROM product_price_history) <> 1 THEN
         RAISE EXCEPTION 'Product price change was not recorded';
