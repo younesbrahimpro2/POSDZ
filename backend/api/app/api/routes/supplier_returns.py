@@ -28,26 +28,38 @@ IdempotencyHeader = Annotated[
 ]
 
 
-def _calculate_supplier_return_tax(
+def _calculate_supplier_return_totals(
     original_quantity: Decimal,
+    original_subtotal: Decimal,
     original_tax: Decimal,
     previously_returned_quantity: Decimal,
+    previously_returned_subtotal: Decimal,
     previously_returned_tax: Decimal,
     quantity_to_return: Decimal,
-) -> Decimal:
+) -> tuple[Decimal, Decimal]:
     remaining_quantity = original_quantity - previously_returned_quantity
     if quantity_to_return <= 0 or quantity_to_return > remaining_quantity:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Return quantity exceeds the unreturned received quantity",
         )
+    remaining_subtotal = money(
+        original_subtotal - previously_returned_subtotal
+    )
     remaining_tax = money(original_tax - previously_returned_tax)
     if quantity_to_return == remaining_quantity:
-        return remaining_tax
+        return remaining_subtotal, remaining_tax
+
+    allocated_subtotal = money(
+        original_subtotal * quantity_to_return / original_quantity
+    )
     allocated_tax = money(
         original_tax * quantity_to_return / original_quantity
     )
-    return min(allocated_tax, remaining_tax)
+    return (
+        min(allocated_subtotal, remaining_subtotal),
+        min(allocated_tax, remaining_tax),
+    )
 
 
 def _fingerprint(payload: SupplierReturnCreateRequest) -> str:
@@ -397,6 +409,7 @@ async def create_supplier_return(
             text("""
                 SELECT receipt_item_id,
                        SUM(quantity_returned) AS returned_quantity,
+                       SUM(subtotal) AS returned_subtotal,
                        SUM(tax_amount) AS returned_tax
                   FROM supplier_return_items
                  WHERE organization_id = :organization_id
@@ -413,6 +426,7 @@ async def create_supplier_return(
         previous = {
             row["receipt_item_id"]: {
                 "quantity": Decimal(row["returned_quantity"]),
+                "subtotal": Decimal(row["returned_subtotal"]),
                 "tax": Decimal(row["returned_tax"]),
             }
             for row in previous_result.mappings().all()
@@ -431,13 +445,19 @@ async def create_supplier_return(
             previous_quantity = previous.get(item_id, {}).get(
                 "quantity", Decimal("0")
             )
+            previous_subtotal = previous.get(item_id, {}).get(
+                "subtotal",
+                Decimal("0"),
+            )
             previous_tax = previous.get(item_id, {}).get("tax", Decimal("0"))
             quantity_to_return = requested[item_id]
             try:
-                allocated_tax = _calculate_supplier_return_tax(
+                line_subtotal, allocated_tax = _calculate_supplier_return_totals(
                     original_quantity,
+                    Decimal(row["subtotal"]),
                     original_tax,
                     previous_quantity,
+                    previous_subtotal,
                     previous_tax,
                     quantity_to_return,
                 )
@@ -450,7 +470,6 @@ async def create_supplier_return(
                     ),
                 ) from exc
 
-            line_subtotal = money(quantity_to_return * original_cost)
             line_total = money(line_subtotal + allocated_tax)
             prepared_lines.append({
                 "receipt_item_id": item_id,
