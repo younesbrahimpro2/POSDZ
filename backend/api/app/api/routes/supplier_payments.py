@@ -10,9 +10,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api import dependencies
+from app.api.routes.cash import _expected_cash_balance
 from app.core.database import get_db
 from app.domain.money import money
-from app.api.routes.cash import _expected_cash_balance
 from app.schemas.supplier_payments import (
     SupplierPaymentAllocationResponse,
     SupplierPaymentCreateRequest,
