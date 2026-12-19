@@ -61,3 +61,11 @@ def test_cash_register_trims_code_and_name() -> None:
 
     assert request.code == "REG-01"
     assert request.name == "Main register"
+
+def test_tiny_cash_movement_that_rounds_to_zero_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="greater than zero after currency rounding"):
+        CashMovementCreateRequest(
+            movement_type="cash_in",
+            amount="0.004",
+            reason="Too small",
+        )
