@@ -28,6 +28,28 @@ IdempotencyHeader = Annotated[
 ]
 
 
+def _calculate_supplier_return_tax(
+    original_quantity: Decimal,
+    original_tax: Decimal,
+    previously_returned_quantity: Decimal,
+    previously_returned_tax: Decimal,
+    quantity_to_return: Decimal,
+) -> Decimal:
+    remaining_quantity = original_quantity - previously_returned_quantity
+    if quantity_to_return <= 0 or quantity_to_return > remaining_quantity:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Return quantity exceeds the unreturned received quantity",
+        )
+    remaining_tax = money(original_tax - previously_returned_tax)
+    if quantity_to_return == remaining_quantity:
+        return remaining_tax
+    allocated_tax = money(
+        original_tax * quantity_to_return / original_quantity
+    )
+    return min(allocated_tax, remaining_tax)
+
+
 def _fingerprint(payload: SupplierReturnCreateRequest) -> str:
     data = {
         "receipt_id": str(payload.receipt_id),
@@ -401,24 +423,22 @@ async def create_supplier_return(
             )
             previous_tax = previous.get(item_id, {}).get("tax", Decimal("0"))
             quantity_to_return = requested[item_id]
-            remaining_quantity = original_quantity - previous_quantity
-            if quantity_to_return > remaining_quantity:
+            try:
+                allocated_tax = _calculate_supplier_return_tax(
+                    original_quantity,
+                    original_tax,
+                    previous_quantity,
+                    previous_tax,
+                    quantity_to_return,
+                )
+            except HTTPException as exc:
                 raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
+                    status_code=exc.status_code,
                     detail=(
                         f"Return quantity exceeds the unreturned received quantity "
                         f"for {row['product_name']}"
                     ),
-                )
-
-            remaining_tax = money(original_tax - previous_tax)
-            if quantity_to_return == remaining_quantity:
-                allocated_tax = remaining_tax
-            else:
-                allocated_tax = money(
-                    original_tax * quantity_to_return / original_quantity
-                )
-                allocated_tax = min(allocated_tax, remaining_tax)
+                ) from exc
 
             line_subtotal = money(quantity_to_return * original_cost)
             line_total = money(line_subtotal + allocated_tax)
