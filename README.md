@@ -19,21 +19,21 @@ It is being developed around reliable checkout, inventory movements, purchasing,
 ## Current repository foundation
 
 - `apps/admin-web` — Next.js admin workspace shell with responsive layout and Arabic/French/English message catalogues.
-- `backend/api` — FastAPI application shell, health endpoints and initial domain calculations for sales and double-entry journal validation.
-- `database/migrations` — tenant-aware PostgreSQL schema baseline for catalogue, inventory, cash, sales, payments, purchasing, accounting, sync, devices and audit.
+- `backend/api` — FastAPI service with Argon2 password hashing, JWT access tokens, rotating HttpOnly refresh sessions, organisation onboarding, database-verified identity, role permission dependencies, health endpoints and exact-decimal domain rules.
+- `database/migrations` — PostgreSQL schema for catalogue, inventory, cash, sales, payments, purchasing, accounting, sync, devices, audit and tenant-scoped sessions/RLS.
 - `docs/` — product scope, architecture, accounting/inventory rules, TPE boundary, UX system, security/compliance gates, roadmap and test strategy.
 - `.github/instructions` — persistent engineering instructions for frontend, backend, database, security and quality.
 
-This is a foundation, not a production-ready POS yet. Authentication, server-side tenant context, full CRUD, a completed checkout workflow, cloud sync worker, production accounting workflows, approved terminal connectors and desktop packaging remain planned work.
+This is still a development foundation, not a production-ready POS. Authentication and tenant-scoped sessions are now implemented at the API boundary; product CRUD, completed checkout, cloud sync worker, production accounting workflows, approved terminal connectors and desktop packaging remain planned work.
 
 ## Local development
 
-1. Copy `.env.example` to `.env` and replace the placeholder with a long random development-only password.
+1. Copy `.env.example` to `.env`; set independent owner/app database passwords and generate `JWT_SECRET` with `openssl rand -hex 32`.
 2. Start PostgreSQL: `docker compose up -d postgres`.
 3. Install web dependencies at the repository root: `pnpm install`.
 4. Start the web app: `pnpm --filter @posdz/admin-web dev`.
 5. In `backend/api`, create a Python 3.14 virtual environment, install `uv sync --extra dev`, then run `uv run uvicorn app.main:app --reload --port 8000`.
-6. Apply reviewed SQL migrations from `database/migrations` using a dedicated migration role.
+6. Apply reviewed SQL migrations `0001`–`0003` using the database owner/migration role; the API must connect as the restricted `posdz_app` role.
 
 Detailed commands are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
