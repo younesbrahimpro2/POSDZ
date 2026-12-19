@@ -64,6 +64,10 @@ Only manager/owner roles and accountants can settle supplier balances. Cash sett
 
 Payment records and allocations are immutable. Corrections must be represented by a future reversal workflow, not by editing historic payments.
 
-## Current limits
+## Purchase cancellation and current limits
 
-Purchase-order cancellation/reversal, supplier returns, customer returns, landed-cost allocation, stock transfers, automated bank verification, supplier-payment refunds and full statutory accounting reports are not implemented yet. The settlement journal reduces the payable balance, but does not represent bank confirmation or statutory approval.
+Draft or confirmed purchase orders may be cancelled before any goods have been received and before a receipt has been posted. Cancellation is serialized by locking the purchase order, checks received quantities and receipt history, and creates an audit/outbox event. Repeating cancellation for an already-cancelled order is safe.
+
+A partially received or fully received order cannot be cancelled. Its correction requires a separate supplier-return or reversal workflow.
+
+Supplier returns, customer returns, landed-cost allocation, automated bank verification, supplier-payment refunds and full statutory accounting reports are not implemented yet. The settlement journal reduces the payable balance, but does not represent bank confirmation or statutory approval.
