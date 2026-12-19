@@ -60,3 +60,13 @@ async def test_stock_manager_can_read_organisation_branches() -> None:
     dependency = require_permission("organization:read")
 
     assert await dependency(principal) == principal
+
+
+@pytest.mark.asyncio
+async def test_cashier_can_complete_sale_and_read_receipts() -> None:
+    principal = make_principal("cashier")
+    sale_write = require_permission("sales:write")
+    sale_read = require_permission("sales:read")
+
+    assert await sale_write(principal) == principal
+    assert await sale_read(principal) == principal
