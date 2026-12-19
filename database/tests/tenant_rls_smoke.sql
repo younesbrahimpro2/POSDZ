@@ -37,7 +37,7 @@ BEGIN
         RAISE EXCEPTION 'Cross-tenant membership rows are visible';
     END IF;
 END;
-$;
+$$;
 
 INSERT INTO cash_movements (
     organization_id, cash_session_id, movement_type, amount, reason,
@@ -51,7 +51,7 @@ VALUES (
     'rls-smoke-cash-in-a'
 );
 
-DO $
+DO $$
 BEGIN
     IF (SELECT count(*) FROM cash_movements) <> 1 THEN
         RAISE EXCEPTION 'Cash movement was not recorded';
@@ -103,7 +103,7 @@ BEGIN
         NULL;
     END;
 END;
-$;
+$$;
 
 UPDATE cash_sessions
    SET status = 'closed',
