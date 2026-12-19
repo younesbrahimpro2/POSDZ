@@ -5,7 +5,7 @@ import {
   CircleHelp, CreditCard, Globe2, LayoutDashboard, Menu, Package,
   Search, Settings, ShoppingCart, Truck, X, type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import ar from "@/i18n/messages/ar.json";
 import fr from "@/i18n/messages/fr.json";
 import en from "@/i18n/messages/en.json";
@@ -39,25 +39,43 @@ const localeLabels: Record<Locale, string> = {
   en: "English",
 };
 
+const LOCALE_EVENT = "posdz:locale-change";
+
+function subscribeToLocale(callback: () => void) {
+  window.addEventListener(LOCALE_EVENT, callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener(LOCALE_EVENT, callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+function getLocaleSnapshot(): Locale {
+  const saved = window.localStorage.getItem("posdz.locale");
+  return saved === "ar" || saved === "fr" || saved === "en" ? saved : "ar";
+}
+
+function getServerLocaleSnapshot(): Locale {
+  return "ar";
+}
+
 export function WorkspacePage() {
-  const [locale, setLocale] = useState<Locale>("ar");
+  const locale = useSyncExternalStore(subscribeToLocale, getLocaleSnapshot, getServerLocaleSnapshot);
   const [activeModule, setActiveModule] = useState<ModuleKey>("overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("posdz.locale");
-    if (saved === "ar" || saved === "fr" || saved === "en") {
-      setLocale(saved);
-    }
-  }, []);
-
-  useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
-    window.localStorage.setItem("posdz.locale", locale);
   }, [locale]);
+
+  function changeLocale(value: Locale) {
+    window.localStorage.setItem("posdz.locale", value);
+    window.dispatchEvent(new Event(LOCALE_EVENT));
+    setLanguageOpen(false);
+  }
 
   const t = useMemo(() => (key: MessageKey) => dictionaries[locale][key], [locale]);
   const isOverview = activeModule === "overview";
@@ -159,7 +177,7 @@ export function WorkspacePage() {
                 }}>
                   {(["ar", "fr", "en"] as Locale[]).map((value) => (
                     <button key={value} type="button"
-                      onClick={() => { setLocale(value); setLanguageOpen(false); }}
+                      onClick={() => changeLocale(value)}
                       aria-pressed={locale === value}
                       style={{
                         display: "block", width: "100%", padding: "10px",
