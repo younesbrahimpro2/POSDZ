@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -339,7 +339,7 @@ async def update_supplier(
 async def list_purchases(
     db: DbSession,
     principal: Annotated[Principal, Depends(require_permission("purchases:read"))],
-    limit: int = 100,
+    limit: int = Query(default=100, ge=1, le=500),
 ):
     result = await db.execute(
         text("""
@@ -874,7 +874,10 @@ async def receive_purchase(
         if set(accounts) != set(account_ids):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="A purchase accounting account is missing or belongs to another organisation",
+                detail=(
+                    "A purchase accounting account is missing or belongs "
+                    "to another organisation"
+                ),
             )
         for account_id, expected_class in account_expectations.items():
             account = accounts[account_id]
