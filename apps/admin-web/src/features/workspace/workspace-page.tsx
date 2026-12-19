@@ -65,6 +65,7 @@ export function WorkspacePage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const { user, logout } = useAuth();
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -129,8 +130,11 @@ export function WorkspacePage() {
         </nav>
 
         <div className="sidebar-bottom">
-          <strong>{t("accountSetup")}</strong>
-          <span>{t("welcomeBody")}</span>
+          <strong>{user?.full_name ?? t("accountSetup")}</strong>
+          <span>{user?.organization_name ?? t("welcomeBody")}</span>
+          <button className="nav-button logout-button" type="button" onClick={() => { void logout(); }}>
+            <LogOut size={17} /><span>{t("logout" as MessageKey)}</span>
+          </button>
         </div>
       </aside>
 
@@ -276,6 +280,8 @@ export function WorkspacePage() {
                 </section>
               </div>
             </>
+          ) : activeModule === "catalogue" ? (
+            <ProductsPage locale={locale} />
           ) : (
             <section className="module-placeholder">
               <div>
