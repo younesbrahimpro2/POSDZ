@@ -12,7 +12,7 @@ Products/categories/barcodes/price snapshots, cash session, sale draft, tax/disc
 ## Phase 3 — stock and purchasing
 **Implemented:** Warehouses, immutable stock ledger movements, opening stock/count adjustments, atomic cross-warehouse transfers with weighted-average cost preservation, supplier directory, idempotent purchase orders, order confirmation, partial/full receipts, immutable receipt snapshots, payable/input-tax account mapping, balanced payable journal posting, supplier statements, cash/bank settlement allocation, accounts-payable settlement journals, role separation and tenant-isolation smoke fixtures.
 
-**Next:** Customer/supplier returns, purchase cancellation/reversal workflow, landed-cost allocation, transfer approval/in-transit workflow, purchase valuation review and inventory costing controls.
+**Next:** Customer/supplier returns and post-receipt reversals, landed-cost allocation, transfer approval/in-transit workflow, purchase valuation review and inventory costing controls.
 
 ## Phase 4 — accounting
 Chart templates, opening balances, accounting periods, journals, general ledger, trial balance, statements and accountant-reviewed tax reports.
