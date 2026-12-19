@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import Principal, require_permission
 from app.core.database import get_db
 from app.schemas.accounting import (
+    TaxRuleCreateRequest,
+    TaxRuleResponse,
     AccountingAccountCreateRequest,
     AccountingAccountResponse,
     AccountingAccountUpdateRequest,
@@ -324,3 +326,72 @@ async def save_accounting_mapping(
     )
     await db.commit()
     return AccountingMappingResponse(**dict(row))
+
+
+@router.get(
+    "/tax-rules",
+    response_model=list[TaxRuleResponse],
+    summary="List organisation tax rules",
+)
+async def list_tax_rules(
+    db: DbSession,
+    principal: Annotated[Principal, Depends(require_permission("finance:read"))],
+):
+    result = await db.execute(
+        text("""
+            SELECT id, code, label, rate, valid_from, valid_until, is_active
+              FROM tax_rules
+             WHERE organization_id = :organization_id
+             ORDER BY code ASC, valid_from DESC
+        """),
+        {"organization_id": principal.organization_id},
+    )
+    return [TaxRuleResponse(**dict(row)) for row in result.mappings().all()]
+
+
+@router.post(
+    "/tax-rules",
+    response_model=TaxRuleResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create an effective-dated tax rule",
+)
+async def create_tax_rule(
+    payload: TaxRuleCreateRequest,
+    db: DbSession,
+    principal: Annotated[Principal, Depends(require_permission("finance:write"))],
+):
+    rule_id = uuid4()
+    try:
+        result = await db.execute(
+            text("""
+                INSERT INTO tax_rules (
+                    id, organization_id, code, label, rate, valid_from, valid_until
+                )
+                VALUES (
+                    :id, :organization_id, :code, :label, :rate, :valid_from, :valid_until
+                )
+                RETURNING id, code, label, rate, valid_from, valid_until, is_active
+            """),
+            {
+                "id": rule_id,
+                "organization_id": principal.organization_id,
+                **payload.model_dump(),
+            },
+        )
+        row = result.mappings().one()
+        await _write_accounting_event(
+            db,
+            principal,
+            "tax_rule",
+            rule_id,
+            "TaxRuleCreated",
+            {"code": payload.code, "rate": str(payload.rate)},
+        )
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Tax rule code and effective date must be unique within the organisation",
+        ) from exc
+    return TaxRuleResponse(**dict(row))
