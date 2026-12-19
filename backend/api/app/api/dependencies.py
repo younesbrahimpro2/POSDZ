@@ -17,6 +17,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "owner": frozenset({"*"}),
     "admin": frozenset({"*"}),
     "manager": frozenset({
+        "organization:read",
         "catalogue:read", "catalogue:write",
         "inventory:read", "inventory:write",
         "sales:read", "sales:write", "sales:void",
@@ -25,21 +26,25 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "reports:read", "finance:read",
     }),
     "cashier": frozenset({
+        "organization:read",
         "catalogue:read", "inventory:read",
         "sales:read", "sales:write",
         "cash:read", "cash:write",
     }),
     "stock_manager": frozenset({
+        "organization:read",
         "catalogue:read", "catalogue:write",
         "inventory:read", "inventory:write",
         "purchases:read", "purchases:write",
     }),
     "accountant": frozenset({
+        "organization:read",
         "catalogue:read", "sales:read",
         "purchases:read", "finance:read", "finance:write",
         "reports:read",
     }),
     "viewer": frozenset({
+        "organization:read",
         "catalogue:read", "inventory:read", "sales:read",
         "cash:read", "purchases:read", "finance:read", "reports:read",
     }),
