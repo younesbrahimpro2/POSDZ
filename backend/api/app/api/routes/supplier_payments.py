@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import Principal, ROLE_PERMISSIONS, require_permission
+from app.api import dependencies
 from app.core.database import get_db
 from app.domain.money import money
 from app.schemas.supplier_payments import (
@@ -161,7 +161,7 @@ async def _payment_detail(
 async def get_supplier_statement(
     supplier_id: UUID,
     db: DbSession,
-    principal: Annotated[Principal, Depends(require_permission("purchases:read"))],
+    principal: Annotated[dependencies.Principal, Depends(dependencies.require_permission("purchases:read"))],
 ):
     organization_id = principal.organization_id
     supplier_result = await db.execute(
@@ -252,10 +252,10 @@ async def create_supplier_payment(
     payload: SupplierPaymentCreateRequest,
     idempotency_key: IdempotencyHeader,
     db: DbSession,
-    principal: Annotated[Principal, Depends(require_permission("purchases:settle"))],
+    principal: Annotated[Principal, Depends(dependencies.require_permission("purchases:settle"))],
 ):
     organization_id = principal.organization_id
-    permissions = ROLE_PERMISSIONS.get(principal.role, frozenset())
+    permissions = dependencies.ROLE_PERMISSIONS.get(principal.role, frozenset())
     if (
         payload.payment_method == "cash"
         and "*" not in permissions
