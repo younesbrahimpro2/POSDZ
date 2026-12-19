@@ -86,9 +86,10 @@ async def list_products(
         params["search"] = f"%{search.strip()}%"
 
     where_clause = " AND ".join(filters)
+    count_params = {key: value for key, value in params.items() if key not in {"limit", "offset"}}
     count_result = await db.execute(
         text(f"SELECT count(*) FROM products WHERE {where_clause}"),
-        params,
+        count_params,
     )
     result = await db.execute(
         text(f"""
