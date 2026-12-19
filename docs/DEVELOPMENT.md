@@ -4,30 +4,54 @@
 Git, Docker Desktop + Compose, Node.js 24 + pnpm, Python 3.14 + uv.
 
 ## Configure
-Copy .env.example to .env and replace the placeholder with a long random development-only password. Never commit .env.
+Copy .env.example to .env. Replace both database passwords with long random hexadecimal secrets and set JWT_SECRET using `openssl rand -hex 32`. The password in DATABASE_URL must match POSDZ_APP_PASSWORD. Never commit .env.
 
 ## PostgreSQL
-Run docker compose up -d postgres. The database is exposed only on localhost and persists in posdz_postgres_data.
+Run `docker compose up -d postgres`. PostgreSQL 19 is bound to localhost and persists in `posdz_postgres_data`. On a fresh volume, the init script creates `posdz_app` as a non-owner, non-superuser, NOBYPASSRLS role. The POSTGRES_USER account is reserved for migrations and administration.
+
+If you already have a PostgreSQL volume from an earlier scaffold without the app role, create it once as the database owner:
+```sql
+CREATE ROLE posdz_app LOGIN PASSWORD 'SET_THE_SAME_RANDOM_PASSWORD_AS_POSDZ_APP_PASSWORD'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+```
+Then continue with the grants migration below.
+
+## Apply database migrations
+Apply migrations in order as POSTGRES_USER (the migration/owner account), not as posdz_app:
+```sh
+psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f database/migrations/0001_core_schema.sql
+psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f database/migrations/0002_identity_sessions.sql
+psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f database/migrations/0003_runtime_role_and_user_rls.sql
+```
+The API connects through DATABASE_URL as posdz_app. Do not grant that role table ownership, SUPERUSER or BYPASSRLS.
 
 ## API
-From backend/api create a Python 3.14 virtual environment, install with uv sync --extra dev, then run:
+From backend/api, create a Python 3.14 virtual environment, install with `uv sync --extra dev`, then run:
+```sh
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-
+```
 - Liveness: GET /api/v1/health/live
-- Readiness: GET /api/v1/health/ready (requires reachable DB)
-- OpenAPI: /docs in development only
+- Readiness: GET /api/v1/health/ready
+- Development OpenAPI: /docs
 
 ## Web
-At repo root run pnpm install then pnpm --filter @posdz/admin-web dev. Open http://localhost:3000.
+At repo root run `pnpm install` then `pnpm --filter @posdz/admin-web dev`. Open http://localhost:3000.
 
-## Database schema
-Apply files in database/migrations in ascending order using a migration identity. The API does not mutate schema on startup. Review/test on a disposable database before any shared or production use.
+## Authentication endpoints currently implemented
+- POST /api/v1/auth/organizations — atomic organisation, first branch, owner account and audit/outbox creation.
+- POST /api/v1/auth/login — email/password plus organisation ID; issues a short-lived access token and HttpOnly refresh cookie.
+- POST /api/v1/auth/refresh — rotates the refresh token and CSRF token.
+- POST /api/v1/auth/logout — revokes the refresh session.
+- GET /api/v1/auth/me — returns the authenticated identity and active organisation.
+
+Keep the access token in application memory. Refresh uses the HttpOnly cookie and X-CSRF-Token header. A production deployment needs a same-site API/reverse-proxy arrangement and edge rate limiting for registration/login.
 
 ## Commands
-- pnpm --filter @posdz/admin-web typecheck
-- pnpm --filter @posdz/admin-web lint
-- pnpm --filter @posdz/admin-web build
-- From backend/api: uv run pytest
+- `pnpm --filter @posdz/admin-web typecheck`
+- `pnpm --filter @posdz/admin-web lint`
+- `pnpm --filter @posdz/admin-web build`
+- From backend/api: `uv run ruff check app tests`
+- From backend/api: `uv run pytest`
 
-## Limitations
-Authentication, tenant context middleware, complete POS flows, sync worker, TPE connectors and desktop packaging are not implemented in the foundation. Do not expose the scaffold as production service.
+## Current limitations
+Product CRUD, inventory workflows, the complete checkout and payment lifecycle, accounting posting, cloud synchronisation, TPE connectors and desktop packaging are not yet implemented. This is an evolving development foundation, not a production-ready retail system.
