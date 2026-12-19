@@ -36,3 +36,7 @@ def test_product_update_can_deactivate_without_deleting() -> None:
 def test_product_update_rejects_float_price_input() -> None:
     with pytest.raises(ValidationError, match="decimal strings"):
         ProductUpdateRequest(selling_price=20.0)
+
+def test_product_update_rejects_null_selling_price() -> None:
+    with pytest.raises(ValidationError, match="selling_price cannot be null"):
+        ProductUpdateRequest(selling_price=None)
