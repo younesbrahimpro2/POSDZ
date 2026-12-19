@@ -358,7 +358,10 @@ async def create_inventory_adjustment(
             or existing["warehouse_id"] != payload.warehouse_id
             or existing["quantity_delta"] != payload.quantity_delta
             or existing["reason"] != payload.reason
-            or existing["unit_cost"] != payload.unit_cost
+            or (
+                payload.unit_cost is not None
+                and existing["unit_cost"] != payload.unit_cost
+            )
         ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -403,7 +406,10 @@ async def create_inventory_adjustment(
             or existing["warehouse_id"] != payload.warehouse_id
             or existing["quantity_delta"] != payload.quantity_delta
             or existing["reason"] != payload.reason
-            or existing["unit_cost"] != payload.unit_cost
+            or (
+                payload.unit_cost is not None
+                and existing["unit_cost"] != payload.unit_cost
+            )
         ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
