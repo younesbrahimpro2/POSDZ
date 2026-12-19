@@ -34,7 +34,7 @@ BEGIN
         RAISE EXCEPTION 'RLS did not isolate warehouses';
     END IF;
 
-    IF (SELECT count(*) FROM chart_of_accounts) <> 7 THEN
+    IF (SELECT count(*) FROM chart_of_accounts) <> 8 THEN
         RAISE EXCEPTION 'RLS did not isolate chart-of-account entries';
     END IF;
 
@@ -59,6 +59,14 @@ BEGIN
 
     IF (SELECT count(*) FROM purchase_receipt_items) <> 1 THEN
         RAISE EXCEPTION 'RLS did not isolate purchase receipt items';
+    END IF;
+
+    IF (SELECT count(*) FROM supplier_payments) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate supplier payments';
+    END IF;
+
+    IF (SELECT count(*) FROM supplier_payment_allocations) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate supplier payment allocations';
     END IF;
 
     IF EXISTS (
@@ -447,5 +455,29 @@ BEGIN
     END;
 END;
 $purchase$;
+
+
+
+DO $supplier_payment$
+BEGIN
+    BEGIN
+        UPDATE supplier_payments
+           SET reference = 'Should not be allowed'
+         WHERE id = '11111111-1111-4111-8111-111111115008';
+        RAISE EXCEPTION 'Supplier payment history should be immutable';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        UPDATE supplier_payment_allocations
+           SET amount = 1.00
+         WHERE payment_id = '11111111-1111-4111-8111-111111115008';
+        RAISE EXCEPTION 'Supplier payment allocations should be immutable';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$supplier_payment$;
 
 ROLLBACK;
