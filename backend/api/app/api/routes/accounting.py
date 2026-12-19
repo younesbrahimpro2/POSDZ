@@ -17,6 +17,8 @@ from app.schemas.accounting import (
     AccountingAccountUpdateRequest,
     AccountingMappingResponse,
     AccountingMappingUpdateRequest,
+    AccountingPeriodCreateRequest,
+    AccountingPeriodResponse,
 )
 
 router = APIRouter(prefix="/accounting", tags=["accounting"])
@@ -395,3 +397,90 @@ async def create_tax_rule(
             detail="Tax rule code and effective date must be unique within the organisation",
         ) from exc
     return TaxRuleResponse(**dict(row))
+
+
+@router.get(
+    "/periods",
+    response_model=list[AccountingPeriodResponse],
+    summary="List accounting periods",
+)
+async def list_accounting_periods(
+    db: DbSession,
+    principal: Annotated[Principal, Depends(require_permission("finance:read"))],
+):
+    result = await db.execute(
+        text("""
+            SELECT id, name, starts_on, ends_on, status, created_at
+              FROM accounting_periods
+             WHERE organization_id = :organization_id
+             ORDER BY starts_on DESC
+        """),
+        {"organization_id": principal.organization_id},
+    )
+    return [AccountingPeriodResponse(**dict(row)) for row in result.mappings().all()]
+
+
+@router.post(
+    "/periods",
+    response_model=AccountingPeriodResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create an open accounting period",
+)
+async def create_accounting_period(
+    payload: AccountingPeriodCreateRequest,
+    db: DbSession,
+    principal: Annotated[Principal, Depends(require_permission("finance:write"))],
+):
+    overlap = await db.execute(
+        text("""
+            SELECT id
+              FROM accounting_periods
+             WHERE organization_id = :organization_id
+               AND starts_on <= :ends_on
+               AND ends_on >= :starts_on
+             LIMIT 1
+             FOR UPDATE
+        """),
+        {
+            "organization_id": principal.organization_id,
+            "starts_on": payload.starts_on,
+            "ends_on": payload.ends_on,
+        },
+    )
+    if overlap.first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The requested period overlaps an existing accounting period",
+        )
+
+    period_id = uuid4()
+    try:
+        result = await db.execute(
+            text("""
+                INSERT INTO accounting_periods (id, organization_id, name, starts_on, ends_on)
+                VALUES (:id, :organization_id, :name, :starts_on, :ends_on)
+                RETURNING id, name, starts_on, ends_on, status, created_at
+            """),
+            {
+                "id": period_id,
+                "organization_id": principal.organization_id,
+                **payload.model_dump(),
+            },
+        )
+        row = result.mappings().one()
+        await _write_accounting_event(
+            db,
+            principal,
+            "accounting_period",
+            period_id,
+            "AccountingPeriodCreated",
+            {"name": payload.name},
+        )
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An accounting period with this name already exists",
+        ) from exc
+    return AccountingPeriodResponse(**dict(row))
