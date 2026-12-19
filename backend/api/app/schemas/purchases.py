@@ -47,7 +47,7 @@ class SupplierUpdateRequest(BaseModel):
     @classmethod
     def trim_legal_name(cls, value: str | None) -> str | None:
         if value is None:
-            return None
+            raise ValueError("Supplier legal name cannot be null")
         cleaned = value.strip()
         if not cleaned:
             raise ValueError("Supplier legal name cannot be empty")
