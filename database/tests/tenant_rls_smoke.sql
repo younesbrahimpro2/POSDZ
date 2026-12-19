@@ -34,6 +34,14 @@ BEGIN
         RAISE EXCEPTION 'RLS did not isolate warehouses';
     END IF;
 
+    IF (SELECT count(*) FROM chart_of_accounts) <> 7 THEN
+        RAISE EXCEPTION 'RLS did not isolate chart-of-account entries';
+    END IF;
+
+    IF (SELECT count(*) FROM organization_accounting_mappings) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate accounting mappings';
+    END IF;
+
     IF EXISTS (
         SELECT 1 FROM memberships
          WHERE organization_id <> '11111111-1111-4111-8111-111111111111'
