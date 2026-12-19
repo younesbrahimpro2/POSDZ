@@ -396,9 +396,29 @@ async def create_supplier_payment(
             row["receipt_id"]: Decimal(row["paid_amount"])
             for row in paid_result.mappings().all()
         }
+        returned_result = await db.execute(
+            text("""
+                SELECT receipt_id, SUM(total_amount) AS returned_amount
+                  FROM supplier_returns
+                 WHERE organization_id = :organization_id
+                   AND receipt_id = ANY(:receipt_ids)
+                 GROUP BY receipt_id
+            """),
+            {"organization_id": organization_id, "receipt_ids": receipt_ids},
+        )
+        returned_by_receipt = {
+            row["receipt_id"]: Decimal(row["returned_amount"])
+            for row in returned_result.mappings().all()
+        }
         for receipt in receipt_rows:
             already_paid = paid_by_receipt.get(receipt["id"], Decimal("0"))
-            outstanding = money(Decimal(receipt["total_amount"]) - already_paid)
+            already_returned = returned_by_receipt.get(
+                receipt["id"],
+                Decimal("0"),
+            )
+            outstanding = money(
+                Decimal(receipt["total_amount"]) - already_paid - already_returned
+            )
             allocation = requested_allocations[receipt["id"]]
             if outstanding <= 0:
                 raise HTTPException(
