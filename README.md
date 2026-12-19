@@ -19,12 +19,12 @@ It is being developed around reliable checkout, inventory movements, purchasing,
 ## Current repository foundation
 
 - `apps/admin-web` — Next.js admin workspace shell with responsive layout and Arabic/French/English message catalogues.
-- `backend/api` — FastAPI service with Argon2 password hashing, JWT access tokens, rotating HttpOnly refresh sessions, organisation onboarding, database-verified identity, role permission dependencies, health endpoints and exact-decimal domain rules.
-- `database/migrations` — PostgreSQL schema for catalogue, inventory, cash, sales, payments, purchasing, accounting, sync, devices, audit and tenant-scoped sessions/RLS.
+- `backend/api` — FastAPI service with Argon2 password hashing, JWT access tokens, rotating HttpOnly refresh sessions, organisation onboarding, database-verified identity, role permission dependencies, product/category APIs, cash registers and cashier sessions, health endpoints and exact-decimal domain rules.
+- `database/migrations` — PostgreSQL schema for catalogue, inventory, cash, sales, payments, purchasing, accounting, sync, devices, audit, tenant-scoped sessions/RLS, product price history and idempotent cash sessions.
 - `docs/` — product scope, architecture, accounting/inventory rules, TPE boundary, UX system, security/compliance gates, roadmap and test strategy.
 - `.github/instructions` — persistent engineering instructions for frontend, backend, database, security and quality.
 
-This is still a development foundation, not a production-ready POS. Authentication and tenant-scoped sessions are now implemented at the API boundary; product CRUD, completed checkout, cloud sync worker, production accounting workflows, approved terminal connectors and desktop packaging remain planned work.
+This is still a development foundation, not a production-ready POS. Authentication and tenant-scoped sessions, product/category CRUD, price history, cash register/session operations and cash reconciliation are implemented at the API boundary. Inventory workflows, completed checkout, cloud sync worker, production accounting workflows, approved terminal connectors and desktop packaging remain planned work.
 
 ## Local development
 
