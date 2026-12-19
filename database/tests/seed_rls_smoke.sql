@@ -59,12 +59,14 @@ VALUES
     ('22222222-2222-4222-8222-222222222204', '22222222-2222-4222-8222-222222222222', '7000', 'Sales revenue', 'income', TRUE),
     ('22222222-2222-4222-8222-222222222205', '22222222-2222-4222-8222-222222222222', '4457', 'Output tax', 'liability', TRUE),
     ('22222222-2222-4222-8222-222222222206', '22222222-2222-4222-8222-222222222222', '3000', 'Inventory', 'asset', TRUE),
-    ('22222222-2222-4222-8222-222222222207', '22222222-2222-4222-8222-222222222222', '6000', 'Cost of goods sold', 'expense', TRUE);
+    ('22222222-2222-4222-8222-222222222207', '22222222-2222-4222-8222-222222222222', '6000', 'Cost of goods sold', 'expense', TRUE),
+    ('11111111-1111-4111-8111-111111112008', '11111111-1111-4111-8111-111111111111', '2100', 'Accounts payable', 'liability', TRUE),
+    ('22222222-2222-4222-8222-222222222208', '22222222-2222-4222-8222-222222222222', '2100', 'Accounts payable', 'liability', TRUE);
 
 INSERT INTO organization_accounting_mappings (
     id, organization_id, cash_account_id, bank_transfer_account_id,
     tpe_clearing_account_id, sales_revenue_account_id, output_tax_account_id,
-    inventory_account_id, cost_of_goods_sold_account_id
+    inventory_account_id, cost_of_goods_sold_account_id, accounts_payable_account_id
 )
 VALUES
     (
@@ -76,7 +78,8 @@ VALUES
         '11111111-1111-4111-8111-111111112004',
         '11111111-1111-4111-8111-111111112005',
         '11111111-1111-4111-8111-111111112006',
-        '11111111-1111-4111-8111-111111112007'
+        '11111111-1111-4111-8111-111111112007',
+        '11111111-1111-4111-8111-111111112008'
     ),
     (
         '22222222-2222-4222-8222-222222223001',
@@ -87,7 +90,8 @@ VALUES
         '22222222-2222-4222-8222-222222222204',
         '22222222-2222-4222-8222-222222222205',
         '22222222-2222-4222-8222-222222222206',
-        '22222222-2222-4222-8222-222222222207'
+        '22222222-2222-4222-8222-222222222207',
+        '22222222-2222-4222-8222-222222222208'
     );
 
 
@@ -173,7 +177,7 @@ VALUES
      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 
 INSERT INTO purchase_receipts (
-    id, organization_id, purchase_id, branch_id, warehouse_id,
+    id, organization_id, purchase_id, supplier_id, branch_id, warehouse_id,
     receipt_number, supplier_delivery_note, idempotency_key,
     request_fingerprint, subtotal, tax_total, total_amount,
     journal_entry_id, received_by
@@ -182,6 +186,7 @@ VALUES
     ('11111111-1111-4111-8111-111111115006',
      '11111111-1111-4111-8111-111111111111',
      '11111111-1111-4111-8111-111111115002',
+     '11111111-1111-4111-8111-111111115001',
      '11111111-1111-4111-8111-111111111112',
      '11111111-1111-4111-8111-111111111117',
      'PR-MAIN-00000001', 'SUP-DELIVERY-A', 'rls-receipt-a',
@@ -191,6 +196,7 @@ VALUES
     ('22222222-2222-4222-8222-222222225006',
      '22222222-2222-4222-8222-222222222222',
      '22222222-2222-4222-8222-222222225002',
+     '22222222-2222-4222-8222-222222225001',
      '22222222-2222-4222-8222-222222222223',
      '22222222-2222-4222-8222-222222222228',
      'PR-MAIN-00000001', 'SUP-DELIVERY-B', 'rls-receipt-b',
@@ -217,3 +223,86 @@ VALUES
      '22222222-2222-4222-8222-222222225003',
      '22222222-2222-4222-8222-222222222225',
      1.000, 20.0000, 20.00, 0.00, 20.00);
+
+
+-- Supplier settlement fixtures use bank transfers; no bank provider is implied.
+INSERT INTO journal_entries (
+    id, organization_id, branch_id, accounting_period_id, entry_number,
+    entry_date, source_type, source_id, description, currency_code, status, created_by
+)
+VALUES
+    ('11111111-1111-4111-8111-111111115009',
+     '11111111-1111-4111-8111-111111111111',
+     '11111111-1111-4111-8111-111111111112',
+     '11111111-1111-4111-8111-111111115004',
+     'RLS-SUPPLIER-PAYMENT-A', CURRENT_DATE, 'supplier_payment',
+     '11111111-1111-4111-8111-111111115008',
+     'RLS supplier payment A', 'DZD', 'draft',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    ('22222222-2222-4222-8222-222222225009',
+     '22222222-2222-4222-8222-222222222222',
+     '22222222-2222-4222-8222-222222222223',
+     '22222222-2222-4222-8222-222222225004',
+     'RLS-SUPPLIER-PAYMENT-B', CURRENT_DATE, 'supplier_payment',
+     '22222222-2222-4222-8222-222222225008',
+     'RLS supplier payment B', 'DZD', 'draft',
+     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+
+INSERT INTO supplier_payments (
+    id, organization_id, supplier_id, branch_id, payment_method,
+    reference, amount, currency_code, idempotency_key, request_fingerprint,
+    journal_entry_id, paid_by
+)
+VALUES
+    ('11111111-1111-4111-8111-111111115008',
+     '11111111-1111-4111-8111-111111111111',
+     '11111111-1111-4111-8111-111111115001',
+     '11111111-1111-4111-8111-111111111112',
+     'bank_transfer', 'RLS-BANK-A', 2.00, 'DZD', 'rls-payment-a',
+     repeat('e', 64), '11111111-1111-4111-8111-111111115009',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    ('22222222-2222-4222-8222-222222225008',
+     '22222222-2222-4222-8222-222222222222',
+     '22222222-2222-4222-8222-222222225001',
+     '22222222-2222-4222-8222-222222222223',
+     'bank_transfer', 'RLS-BANK-B', 3.00, 'DZD', 'rls-payment-b',
+     repeat('f', 64), '22222222-2222-4222-8222-222222225009',
+     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+
+INSERT INTO supplier_payment_allocations (
+    organization_id, payment_id, supplier_id, receipt_id, amount
+)
+VALUES
+    ('11111111-1111-4111-8111-111111111111',
+     '11111111-1111-4111-8111-111111115008',
+     '11111111-1111-4111-8111-111111115001',
+     '11111111-1111-4111-8111-111111115006', 2.00),
+    ('22222222-2222-4222-8222-222222222222',
+     '22222222-2222-4222-8222-222222225008',
+     '22222222-2222-4222-8222-222222225001',
+     '22222222-2222-4222-8222-222222225006', 3.00);
+
+INSERT INTO journal_lines (
+    organization_id, journal_entry_id, account_id, line_number, memo, debit, credit
+)
+VALUES
+    ('11111111-1111-4111-8111-111111111111',
+     '11111111-1111-4111-8111-111111115009',
+     '11111111-1111-4111-8111-111111112008', 1, 'Supplier payable', 2.00, 0),
+    ('11111111-1111-4111-8111-111111111111',
+     '11111111-1111-4111-8111-111111115009',
+     '11111111-1111-4111-8111-111111112002', 2, 'Bank transfer', 0, 2.00),
+    ('22222222-2222-4222-8222-222222222222',
+     '22222222-2222-4222-8222-222222225009',
+     '22222222-2222-4222-8222-222222222208', 1, 'Supplier payable', 3.00, 0),
+    ('22222222-2222-4222-8222-222222222222',
+     '22222222-2222-4222-8222-222222225009',
+     '22222222-2222-4222-8222-222222222202', 2, 'Bank transfer', 0, 3.00);
+
+UPDATE journal_entries
+   SET status = 'posted', posted_by = created_by, posted_at = now()
+ WHERE source_type = 'supplier_payment'
+   AND source_id IN (
+       '11111111-1111-4111-8111-111111115008',
+       '22222222-2222-4222-8222-222222225008'
+   );
