@@ -30,7 +30,7 @@ BEGIN
         RAISE EXCEPTION 'RLS did not isolate cash sessions';
     END IF;
 
-    IF (SELECT count(*) FROM warehouses) <> 1 THEN
+    IF (SELECT count(*) FROM warehouses) <> 2 THEN
         RAISE EXCEPTION 'RLS did not isolate warehouses';
     END IF;
 
@@ -67,6 +67,14 @@ BEGIN
 
     IF (SELECT count(*) FROM supplier_payment_allocations) <> 1 THEN
         RAISE EXCEPTION 'RLS did not isolate supplier payment allocations';
+    END IF;
+
+    IF (SELECT count(*) FROM stock_transfers) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate stock transfers';
+    END IF;
+
+    IF (SELECT count(*) FROM stock_transfer_items) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate stock transfer items';
     END IF;
 
     IF EXISTS (
@@ -479,5 +487,29 @@ BEGIN
     END;
 END;
 $supplier_payment$;
+
+
+
+DO $stock_transfer$
+BEGIN
+    BEGIN
+        UPDATE stock_transfers
+           SET note = 'Should not be allowed'
+         WHERE id = '11111111-1111-4111-8111-111111115011';
+        RAISE EXCEPTION 'Stock transfer history should be immutable';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        UPDATE stock_transfer_items
+           SET quantity = 2.000
+         WHERE id = '11111111-1111-4111-8111-111111115012';
+        RAISE EXCEPTION 'Stock transfer line history should be immutable';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$stock_transfer$;
 
 ROLLBACK;
