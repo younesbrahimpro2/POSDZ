@@ -402,7 +402,13 @@ async def checkout_sale(
         )
         for item in payload.items
     ]
-    totals = calculate_sale(sale_lines)
+    try:
+        totals = calculate_sale(sale_lines)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
     if totals.total_amount <= 0:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
