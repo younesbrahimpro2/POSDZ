@@ -1,0 +1,334 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { Plus, RefreshCw, Search, X } from "lucide-react";
+import { useAuth } from "@/features/auth/auth-provider";
+
+type Locale = "ar" | "fr" | "en";
+type Product = {
+  id: string;
+  sku: string;
+  barcode: string | null;
+  name: string;
+  description: string | null;
+  unit_code: string;
+  selling_price: string;
+  cost_price: string | null;
+  is_active: boolean;
+};
+type ProductList = { items: Product[]; page: number; page_size: number; total: number };
+
+const copy: Record<Locale, Record<string, string>> = {
+  ar: {
+    title: "المنتجات", subtitle: "إدارة الأصناف والباركود والأسعار.",
+    add: "إضافة منتج", search: "ابحث بالاسم أو الرمز أو الباركود",
+    sku: "رمز المنتج", barcode: "الباركود", name: "اسم المنتج",
+    price: "سعر البيع (دج)", cost: "سعر التكلفة (دج)", unit: "الوحدة",
+    create: "حفظ المنتج", cancel: "إلغاء", loading: "جارٍ تحميل المنتجات...",
+    empty: "لا توجد منتجات بعد", emptyHint: "أضف أول منتج إلى كتالوج مؤسستك.",
+    noResults: "لا توجد نتائج مطابقة", retry: "إعادة المحاولة",
+    product: "المنتج", status: "الحالة", active: "نشط", inactive: "مؤرشف",
+    showing: "إجمالي المنتجات", previous: "السابق", next: "التالي",
+    created: "تم حفظ المنتج بنجاح.", createFailed: "تعذر حفظ المنتج.",
+    listFailed: "تعذر تحميل المنتجات.", required: "املأ الحقول المطلوبة.",
+    addTitle: "إضافة منتج جديد", noBarcode: "بدون باركود",
+  },
+  fr: {
+    title: "Produits", subtitle: "Gérer les articles, codes-barres et prix.",
+    add: "Ajouter un produit", search: "Rechercher par nom, référence ou code-barres",
+    sku: "Référence", barcode: "Code-barres", name: "Nom du produit",
+    price: "Prix de vente (DZD)", cost: "Coût (DZD)", unit: "Unité",
+    create: "Enregistrer", cancel: "Annuler", loading: "Chargement des produits...",
+    empty: "Aucun produit", emptyHint: "Ajoutez le premier produit au catalogue.",
+    noResults: "Aucun résultat", retry: "Réessayer",
+    product: "Produit", status: "État", active: "Actif", inactive: "Archivé",
+    showing: "Nombre de produits", previous: "Précédent", next: "Suivant",
+    created: "Produit enregistré.", createFailed: "Impossible d'enregistrer le produit.",
+    listFailed: "Impossible de charger les produits.", required: "Veuillez remplir les champs obligatoires.",
+    addTitle: "Nouveau produit", noBarcode: "Sans code-barres",
+  },
+  en: {
+    title: "Products", subtitle: "Manage items, barcodes and prices.",
+    add: "Add product", search: "Search by name, SKU or barcode",
+    sku: "SKU", barcode: "Barcode", name: "Product name",
+    price: "Selling price (DZD)", cost: "Cost price (DZD)", unit: "Unit",
+    create: "Save product", cancel: "Cancel", loading: "Loading products...",
+    empty: "No products yet", emptyHint: "Add the first item to your organisation catalogue.",
+    noResults: "No matching products", retry: "Retry",
+    product: "Product", status: "Status", active: "Active", inactive: "Archived",
+    showing: "Total products", previous: "Previous", next: "Next",
+    created: "Product saved.", createFailed: "Could not save the product.",
+    listFailed: "Could not load products.", required: "Complete the required fields.",
+    addTitle: "Add a new product", noBarcode: "No barcode",
+  },
+};
+
+function formatDzd(value: string, locale: Locale) {
+  const amount = Number(value);
+  return new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : locale === "fr" ? "fr-DZ" : "en-DZ", {
+    style: "currency",
+    currency: "DZD",
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+type Props = { locale: Locale };
+
+export function ProductsPage({ locale }: Props) {
+  const t = copy[locale];
+  const { apiFetch } = useAuth();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const [searchDraft, setSearchDraft] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [reload, setReload] = useState(0);
+  const [sku, setSku] = useState("");
+  const [name, setName] = useState("");
+  const [barcode, setBarcode] = useState("");
+  const [unitCode, setUnitCode] = useState("unit");
+  const [sellingPrice, setSellingPrice] = useState("");
+  const [costPrice, setCostPrice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const suffix = new URLSearchParams({
+      page: String(page),
+      page_size: "25",
+      active_only: "true",
+    });
+    if (query) suffix.set("search", query);
+
+    apiFetch(`/products?${suffix.toString()}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(t.listFailed);
+        return (await response.json()) as ProductList;
+      })
+      .then((result) => {
+        if (!active) return;
+        setProducts(result.items);
+        setTotal(result.total);
+        setLoadError("");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(error instanceof Error ? error.message : t.listFailed);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [apiFetch, page, query, reload, t.listFailed]);
+
+  const submitSearch = useCallback((event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoading(true);
+    setPage(1);
+    setQuery(searchDraft.trim());
+  }, [searchDraft]);
+
+  async function submitProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaveError("");
+    setSuccess("");
+    if (!sku.trim() || !name.trim() || !sellingPrice.trim()) {
+      setSaveError(t.required);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload: Record<string, string> = {
+        sku: sku.trim(),
+        name: name.trim(),
+        unit_code: unitCode.trim() || "unit",
+        selling_price: sellingPrice.trim(),
+      };
+      if (barcode.trim()) payload.barcode = barcode.trim();
+      if (costPrice.trim()) payload.cost_price = costPrice.trim();
+
+      const response = await apiFetch("/products", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        let message = t.createFailed;
+        try {
+          const body = (await response.json()) as { detail?: string };
+          if (body.detail) message = body.detail;
+        } catch {
+          // Keep the localised fallback.
+        }
+        throw new Error(message);
+      }
+
+      setSku("");
+      setName("");
+      setBarcode("");
+      setUnitCode("unit");
+      setSellingPrice("");
+      setCostPrice("");
+      setFormOpen(false);
+      setSuccess(t.created);
+      setPage(1);
+      setQuery("");
+      setSearchDraft("");
+      setLoading(true);
+      setReload((value) => value + 1);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : t.createFailed);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const pageCount = Math.max(1, Math.ceil(total / 25));
+
+  return (
+    <section className="products-workspace" dir={locale === "ar" ? "rtl" : "ltr"}>
+      <div className="products-heading">
+        <div>
+          <h1>{t.title}</h1>
+          <p>{t.subtitle}</p>
+        </div>
+        <button className="primary-button" type="button"
+          onClick={() => { setFormOpen((value) => !value); setSaveError(""); }}>
+          {formOpen ? <X size={17} /> : <Plus size={17} />}
+          {formOpen ? t.cancel : t.add}
+        </button>
+      </div>
+
+      {success && <div className="products-success" role="status">{success}</div>}
+
+      {formOpen && (
+        <form className="product-create-panel" onSubmit={submitProduct}>
+          <div className="product-panel-title">
+            <h2>{t.addTitle}</h2>
+            <span>DZD</span>
+          </div>
+          <div className="product-form-grid">
+            <label>
+              {t.sku}
+              <input value={sku} onChange={(event) => setSku(event.target.value)} required maxLength={64} />
+            </label>
+            <label>
+              {t.name}
+              <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={200} />
+            </label>
+            <label>
+              {t.barcode}
+              <input value={barcode} onChange={(event) => setBarcode(event.target.value)} maxLength={100} />
+            </label>
+            <label>
+              {t.unit}
+              <input value={unitCode} onChange={(event) => setUnitCode(event.target.value)} maxLength={20} />
+            </label>
+            <label>
+              {t.price}
+              <input value={sellingPrice} onChange={(event) => setSellingPrice(event.target.value)}
+                inputMode="decimal" placeholder="0.00" required />
+            </label>
+            <label>
+              {t.cost}
+              <input value={costPrice} onChange={(event) => setCostPrice(event.target.value)}
+                inputMode="decimal" placeholder="0.00" />
+            </label>
+          </div>
+          {saveError && <div className="auth-error" role="alert">{saveError}</div>}
+          <div className="product-form-actions">
+            <button className="primary-button" type="submit" disabled={submitting}>
+              {submitting ? t.loading : t.create}
+            </button>
+            <button className="auth-secondary product-cancel" type="button" onClick={() => setFormOpen(false)}>
+              {t.cancel}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <form className="products-search" onSubmit={submitSearch}>
+        <Search size={17} aria-hidden="true" />
+        <input value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)}
+          placeholder={t.search} aria-label={t.search} />
+        <button type="submit">{t.search}</button>
+      </form>
+
+      <div className="products-list-panel">
+        <div className="products-list-top">
+          <span>{t.showing}: <strong>{total}</strong></span>
+          <button className="icon-button" type="button" aria-label={t.retry}
+            onClick={() => { setLoading(true); setReload((value) => value + 1); }}>
+            <RefreshCw size={16} />
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="products-empty" role="status">{t.loading}</div>
+        ) : loadError ? (
+          <div className="products-empty">
+            <p>{loadError}</p>
+            <button className="auth-secondary products-retry" type="button"
+              onClick={() => { setLoading(true); setReload((value) => value + 1); }}>
+              {t.retry}
+            </button>
+          </div>
+        ) : products.length === 0 ? (
+          <div className="products-empty">
+            <div className="empty-icon"><Search size={21} /></div>
+            <strong>{query ? t.noResults : t.empty}</strong>
+            <p>{t.emptyHint}</p>
+          </div>
+        ) : (
+          <div className="products-table-scroll">
+            <table className="products-table">
+              <thead>
+                <tr>
+                  <th>{t.product}</th>
+                  <th>{t.sku}</th>
+                  <th>{t.barcode}</th>
+                  <th>{t.price}</th>
+                  <th>{t.status}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((product) => (
+                  <tr key={product.id}>
+                    <td>
+                      <strong>{product.name}</strong>
+                      <small>{product.unit_code}</small>
+                    </td>
+                    <td dir="ltr">{product.sku}</td>
+                    <td dir="ltr">{product.barcode || t.noBarcode}</td>
+                    <td className="product-price" dir="ltr">{formatDzd(product.selling_price, locale)}</td>
+                    <td><span className="product-active">{product.is_active ? t.active : t.inactive}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="products-pagination">
+          <button className="auth-secondary" type="button" disabled={page <= 1}
+            onClick={() => { setLoading(true); setPage((value) => Math.max(1, value - 1)); }}>
+            {t.previous}
+          </button>
+          <span>{page} / {pageCount}</span>
+          <button className="auth-secondary" type="button" disabled={page >= pageCount}
+            onClick={() => { setLoading(true); setPage((value) => Math.min(pageCount, value + 1)); }}>
+            {t.next}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
