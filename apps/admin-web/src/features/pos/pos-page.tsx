@@ -20,6 +20,15 @@ type Register = { id: string; branch_id: string; name: string; code: string };
 type CashSession = { id: string; register_id: string; register_name: string; expected_closing_amount: string };
 type Warehouse = { id: string; branch_id: string; name: string; code: string };
 type CartLine = { product_id: string; quantity: number };
+type PaymentMethod = "cash" | "bank_transfer" | "tpe";
+type PaymentDraft = {
+  id: string;
+  method: PaymentMethod;
+  amount: string;
+  providerName: string;
+  terminalReference: string;
+  transactionReference: string;
+};
 type CheckoutResult = {
   id: string;
   receipt_number: string;
@@ -52,7 +61,7 @@ const messages: Record<Locale, Record<string, string>> = {
     transfer: "تحويل بنكي", tpe: "بطاقة عبر TPE",
     provider: "البنك أو المزود (اختياري)", terminalRef: "مرجع جهاز TPE",
     transactionRef: "رقم العملية / مرجع التحويل",
-    checkout: "تأكيد البيع وطباعة الفاتورة", loading: "جارٍ التحميل...",
+    checkout: "تأكيد البيع وطباعة الفاتورة", loading: "جارٍ التحميل...", addPayment: "إضافة وسيلة دفع", removePayment: "حذف وسيلة الدفع", paymentMismatch: "مجموع الدفعات يجب أن يساوي إجمالي الفاتورة.",
     noProducts: "لا توجد منتجات مطابقة", noSession: "افتح جلسة صندوق أولاً",
     noWarehouse: "لا يوجد مخزن لهذا الفرع", failed: "تعذر إتمام البيع.",
     required: "اختر جلسة ومخزناً وأضف منتجاً وأكمل مراجع الدفع المطلوبة.",
@@ -72,7 +81,7 @@ const messages: Record<Locale, Record<string, string>> = {
     transfer: "Virement", tpe: "Carte via TPE",
     provider: "Banque ou prestataire (facultatif)", terminalRef: "Référence TPE",
     transactionRef: "Référence de transaction / virement",
-    checkout: "Valider la vente et imprimer", loading: "Chargement...",
+    checkout: "Valider la vente et imprimer", loading: "Chargement...", addPayment: "Ajouter un paiement", removePayment: "Supprimer le paiement", paymentMismatch: "La somme des paiements doit correspondre au total.",
     noProducts: "Aucun produit correspondant", noSession: "Ouvrez d'abord une session de caisse",
     noWarehouse: "Aucun entrepôt pour cet établissement", failed: "Vente impossible.",
     required: "Sélectionnez une session, un entrepôt, un produit et les références requises.",
@@ -92,7 +101,7 @@ const messages: Record<Locale, Record<string, string>> = {
     transfer: "Bank transfer", tpe: "Card via TPE",
     provider: "Bank or provider (optional)", terminalRef: "TPE terminal reference",
     transactionRef: "Transaction / transfer reference",
-    checkout: "Complete sale and print receipt", loading: "Loading...",
+    checkout: "Complete sale and print receipt", loading: "Loading...", addPayment: "Add payment method", removePayment: "Remove payment", paymentMismatch: "Payment amounts must equal the invoice total.",
     noProducts: "No matching products", noSession: "Open a cash register session first",
     noWarehouse: "No warehouse belongs to this branch", failed: "Checkout could not be completed.",
     required: "Select a session, warehouse, add a product and complete required payment references.",
@@ -168,10 +177,9 @@ export function PosPage({ locale }: Props) {
   const [cashSessionId, setCashSessionId] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank_transfer" | "tpe">("cash");
-  const [providerName, setProviderName] = useState("");
-  const [terminalReference, setTerminalReference] = useState("");
-  const [transactionReference, setTransactionReference] = useState("");
+  const [paymentLines, setPaymentLines] = useState<PaymentDraft[]>([
+    { id: "payment-1", method: "cash", amount: "", providerName: "", terminalReference: "", transactionReference: "" },
+  ]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -309,12 +317,21 @@ export function PosPage({ locale }: Props) {
       setError(t.failed);
       return;
     }
-    if (paymentMethod === "tpe" && (!terminalReference.trim() || !transactionReference.trim())) {
+    if (paymentLines.some((line) =>
+      !line.amount.trim()
+      || parseDecimal(line.amount, 2) <= 0n
+      || (line.method === "tpe" && (!line.terminalReference.trim() || !line.transactionReference.trim()))
+      || (line.method === "bank_transfer" && !line.transactionReference.trim())
+    )) {
       setError(t.required);
       return;
     }
-    if (paymentMethod === "bank_transfer" && !transactionReference.trim()) {
-      setError(t.required);
+    const submittedPaymentTotal = paymentLines.reduce(
+      (sum, line) => sum + parseDecimal(line.amount, 2),
+      0n,
+    );
+    if (submittedPaymentTotal !== totalCents) {
+      setError(t.paymentMismatch);
       return;
     }
 
@@ -325,13 +342,18 @@ export function PosPage({ locale }: Props) {
     requestKey.current = key;
 
     try {
-      const payment: Record<string, string> = {
-        method: paymentMethod,
-        amount: minorToDecimal(totalCents),
-      };
-      if (providerName.trim()) payment.provider_name = providerName.trim();
-      if (terminalReference.trim()) payment.terminal_reference = terminalReference.trim();
-      if (transactionReference.trim()) payment.provider_transaction_reference = transactionReference.trim();
+      const payments = paymentLines.map((line) => {
+        const payment: Record<string, string> = {
+          method: line.method,
+          amount: minorToDecimal(parseDecimal(line.amount, 2)),
+        };
+        if (line.providerName.trim()) payment.provider_name = line.providerName.trim();
+        if (line.terminalReference.trim()) payment.terminal_reference = line.terminalReference.trim();
+        if (line.transactionReference.trim()) {
+          payment.provider_transaction_reference = line.transactionReference.trim();
+        }
+        return payment;
+      });
 
       const response = await apiFetch("/sales/checkout", {
         method: "POST",
@@ -344,7 +366,7 @@ export function PosPage({ locale }: Props) {
             quantity: String(line.quantity),
             discount_amount: "0.00",
           })),
-          payments: [payment],
+          payments,
         }),
       });
       if (!response.ok) {
@@ -355,8 +377,9 @@ export function PosPage({ locale }: Props) {
       setReceipt(result);
       setCart([]);
       requestKey.current = null;
-      setTransactionReference("");
-      setTerminalReference("");
+      setPaymentLines([
+        { id: "payment-1", method: "cash", amount: "", providerName: "", terminalReference: "", transactionReference: "" },
+      ]);
       setSuccess(t.success);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.failed);
@@ -459,30 +482,87 @@ export function PosPage({ locale }: Props) {
           </div>
 
           <form className="pos-payment-form" onSubmit={completeSale}>
-            <label>{t.paymentMethod}
-              <select value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value as "cash" | "bank_transfer" | "tpe"); resetRequestKey(); }}>
-                <option value="cash">{t.cash}</option>
-                <option value="bank_transfer">{t.transfer}</option>
-                <option value="tpe">{t.tpe}</option>
-              </select>
-            </label>
-            {paymentMethod !== "cash" && (
-              <>
-                <label>{t.provider}
-                  <input value={providerName} onChange={(event) => { setProviderName(event.target.value); resetRequestKey(); }} />
+            <div className="pos-payment-heading">
+              <strong>{t.paymentMethod}</strong>
+              <button className="auth-secondary" type="button" onClick={() => {
+                setPaymentLines((current) => [...current, {
+                  id: randomIdempotencyKey(),
+                  method: "cash",
+                  amount: "",
+                  providerName: "",
+                  terminalReference: "",
+                  transactionReference: "",
+                }]);
+                resetRequestKey();
+              }}>
+                <Plus size={14} />{t.addPayment}
+              </button>
+            </div>
+            {paymentLines.map((line, index) => (
+              <div className="pos-payment-line" key={line.id}>
+                <div className="pos-payment-line-heading">
+                  <strong>{t.paymentMethod} {index + 1}</strong>
+                  {paymentLines.length > 1 && (
+                    <button type="button" className="pos-remove-line"
+                      onClick={() => {
+                        setPaymentLines((current) => current.filter((item) => item.id !== line.id));
+                        resetRequestKey();
+                      }} aria-label={t.removePayment}>
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+                <label>{t.paymentMethod}
+                  <select value={line.method} onChange={(event) => {
+                    const method = event.target.value as PaymentMethod;
+                    setPaymentLines((current) => current.map((item) => item.id === line.id ? {
+                      ...item, method, providerName: "", terminalReference: "", transactionReference: "",
+                    } : item));
+                    resetRequestKey();
+                  }}>
+                    <option value="cash">{t.cash}</option>
+                    <option value="bank_transfer">{t.transfer}</option>
+                    <option value="tpe">{t.tpe}</option>
+                  </select>
                 </label>
-                {paymentMethod === "tpe" && (
-                  <label>{t.terminalRef}
-                    <input value={terminalReference} onChange={(event) => { setTerminalReference(event.target.value); resetRequestKey(); }} required />
-                  </label>
+                <label>{t.total}
+                  <input value={line.amount}
+                    onChange={(event) => {
+                      setPaymentLines((current) => current.map((item) => item.id === line.id ? { ...item, amount: event.target.value } : item));
+                      resetRequestKey();
+                    }}
+                    inputMode="decimal" placeholder="0.00" required />
+                </label>
+                {line.method !== "cash" && (
+                  <>
+                    <label>{t.provider}
+                      <input value={line.providerName}
+                        onChange={(event) => {
+                          setPaymentLines((current) => current.map((item) => item.id === line.id ? { ...item, providerName: event.target.value } : item));
+                          resetRequestKey();
+                        }} />
+                    </label>
+                    {line.method === "tpe" && (
+                      <label>{t.terminalRef}
+                        <input value={line.terminalReference}
+                          onChange={(event) => {
+                            setPaymentLines((current) => current.map((item) => item.id === line.id ? { ...item, terminalReference: event.target.value } : item));
+                            resetRequestKey();
+                          }} required />
+                      </label>
+                    )}
+                    <label>{t.transactionRef}
+                      <input value={line.transactionReference}
+                        onChange={(event) => {
+                          setPaymentLines((current) => current.map((item) => item.id === line.id ? { ...item, transactionReference: event.target.value } : item));
+                          resetRequestKey();
+                        }} required />
+                    </label>
+                  </>
                 )}
-                <label>{t.transactionRef}
-                  <input value={transactionReference} onChange={(event) => { setTransactionReference(event.target.value); resetRequestKey(); }}
-                    required />
-                </label>
-                <p className="pos-payment-hint">{t.paymentHint}</p>
-              </>
-            )}
+              </div>
+            ))}
+            <p className="pos-payment-hint">{t.paymentHint}</p>
             <button className="primary-button pos-checkout-button" disabled={busy || loading || cartDetails.length === 0 || !cashSessionId || !warehouseId}>
               {busy ? t.loading : t.checkout}
             </button>
