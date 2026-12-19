@@ -39,7 +39,9 @@ VALUES
 INSERT INTO warehouses (id, organization_id, branch_id, code, name)
 VALUES
     ('11111111-1111-4111-8111-111111111117', '11111111-1111-4111-8111-111111111111', '11111111-1111-4111-8111-111111111112', 'WH-A', 'Warehouse A'),
-    ('22222222-2222-4222-8222-222222222228', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222223', 'WH-B', 'Warehouse B');
+    ('11111111-1111-4111-8111-111111115010', '11111111-1111-4111-8111-111111111111', '11111111-1111-4111-8111-111111111112', 'WH-A2', 'Warehouse A 2'),
+    ('22222222-2222-4222-8222-222222222228', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222223', 'WH-B', 'Warehouse B'),
+    ('22222222-2222-4222-8222-222222225010', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222223', 'WH-B2', 'Warehouse B 2');
 
 INSERT INTO chart_of_accounts (
     id, organization_id, account_code, account_name, account_class, is_postable
@@ -306,3 +308,44 @@ UPDATE journal_entries
        '11111111-1111-4111-8111-111111115008',
        '22222222-2222-4222-8222-222222225008'
    );
+
+
+-- Stock transfer fixtures exercise the immutable transfer ledger under tenant RLS.
+INSERT INTO stock_transfers (
+    id, organization_id, transfer_reference,
+    source_branch_id, destination_branch_id, source_warehouse_id, destination_warehouse_id,
+    status, note, idempotency_key, request_fingerprint, created_by
+)
+VALUES
+    ('11111111-1111-4111-8111-111111115011',
+     '11111111-1111-4111-8111-111111111111', 'TRF-RLS-A',
+     '11111111-1111-4111-8111-111111111112',
+     '11111111-1111-4111-8111-111111111112',
+     '11111111-1111-4111-8111-111111111117',
+     '11111111-1111-4111-8111-111111115010',
+     'completed', 'RLS transfer A', 'rls-transfer-a', repeat('a', 64),
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    ('22222222-2222-4222-8222-222222225011',
+     '22222222-2222-4222-8222-222222222222', 'TRF-RLS-B',
+     '22222222-2222-4222-8222-222222222223',
+     '22222222-2222-4222-8222-222222222223',
+     '22222222-2222-4222-8222-222222222228',
+     '22222222-2222-4222-8222-222222225010',
+     'completed', 'RLS transfer B', 'rls-transfer-b', repeat('b', 64),
+     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+
+INSERT INTO stock_transfer_items (
+    id, organization_id, transfer_id, product_id, quantity, unit_cost,
+    source_balance_after, destination_balance_after
+)
+VALUES
+    ('11111111-1111-4111-8111-111111115012',
+     '11111111-1111-4111-8111-111111111111',
+     '11111111-1111-4111-8111-111111115011',
+     '11111111-1111-4111-8111-111111111114',
+     1.000, 10.0000, 4.000, 1.000),
+    ('22222222-2222-4222-8222-222222225012',
+     '22222222-2222-4222-8222-222222222222',
+     '22222222-2222-4222-8222-222222225011',
+     '22222222-2222-4222-8222-222222222225',
+     1.000, 20.0000, 3.000, 1.000);
