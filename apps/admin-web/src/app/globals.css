@@ -470,3 +470,65 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   .inventory-form-panel { padding:14px; }
   .inventory-movement-row { padding:12px; }
 }
+
+
+/* Accounting setup workspace */
+.finance-workspace { display:grid; gap:16px; min-width:0; }
+.finance-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; }
+.finance-heading h1 { margin:0; color:var(--ink); font-size:clamp(22px,2.5vw,29px); font-weight:850; letter-spacing:-.04em; }
+.finance-heading p { margin:5px 0 0; color:var(--muted); font-size:12px; }
+.finance-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:6px; }
+.finance-section-heading h2 { display:flex; align-items:center; gap:9px; margin:0; color:var(--ink); font-size:15px; font-weight:800; }
+.finance-section-heading h2 svg { color:var(--forest); }
+.finance-section-heading > span { color:var(--muted); font-size:11px; }
+.finance-form-panel {
+  display:grid; gap:13px; padding:18px; border:1px solid var(--line);
+  border-radius:17px; background:white; box-shadow:0 3px 14px rgba(23,43,42,.025);
+}
+.finance-form-heading h3 { margin:0; color:var(--ink); font-size:12px; font-weight:800; }
+.finance-form-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.finance-form-grid label { display:grid; gap:6px; color:var(--ink); font-size:11px; font-weight:750; }
+.finance-form-grid input, .finance-form-grid select {
+  min-width:0; min-height:42px; padding:0 11px;
+  border:1px solid #dce4de; border-radius:10px; outline:0;
+  background:white; color:var(--text); font-size:12px;
+}
+.finance-form-grid input:focus, .finance-form-grid select:focus {
+  border-color:var(--teal); box-shadow:0 0 0 3px rgba(36,123,105,.11);
+}
+.finance-account-list, .finance-tax-list {
+  display:grid; border:1px solid var(--line); border-radius:15px;
+  background:white; overflow:hidden;
+}
+.finance-account-row {
+  display:grid; grid-template-columns:100px minmax(0,1fr) 120px 100px;
+  align-items:center; gap:12px; padding:11px 14px; border-bottom:1px solid #edf0ed;
+}
+.finance-account-row:last-child, .finance-tax-row:last-child { border-bottom:0; }
+.finance-account-row code { color:var(--forest); font-size:11px; font-weight:800; }
+.finance-account-row strong { overflow:hidden; color:var(--ink); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.finance-account-row span, .finance-account-row small { color:var(--muted); font-size:10px; }
+.finance-account-row small { text-align:end; }
+.finance-hint { margin:0; padding:12px 14px; border:1px solid #e4e9e4; border-radius:11px; background:#f8faf8; color:var(--muted); font-size:11px; }
+.finance-tax-row {
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  padding:12px 14px; border-bottom:1px solid #edf0ed;
+}
+.finance-tax-row div { display:grid; gap:2px; min-width:0; }
+.finance-tax-row strong { color:var(--ink); font-size:12px; }
+.finance-tax-row small, .finance-tax-row span { color:var(--muted); font-size:10px; }
+.finance-tax-row b { color:var(--forest); font-size:12px; font-variant-numeric:tabular-nums; }
+.finance-empty { padding:14px; border-radius:12px; background:white; color:var(--muted); font-size:12px; }
+
+@media (max-width: 900px) {
+  .finance-account-row { grid-template-columns:90px minmax(0,1fr) 90px; }
+  .finance-account-row small { display:none; }
+}
+@media (max-width: 560px) {
+  .finance-heading { align-items:flex-start; }
+  .finance-form-grid { grid-template-columns:1fr; }
+  .finance-form-panel { padding:14px; }
+  .finance-account-row { grid-template-columns:72px minmax(0,1fr) 65px; gap:8px; padding:10px; }
+  .finance-account-row strong { font-size:11px; }
+  .finance-tax-row { align-items:flex-start; flex-wrap:wrap; }
+}
