@@ -39,6 +39,14 @@ def _supplier_receipt_outstanding(
     return money(receipt_total - returned_amount - paid_amount)
 
 
+def _supplier_total_outstanding(
+    total_receipts: Decimal,
+    total_returns: Decimal,
+    total_paid: Decimal,
+) -> Decimal:
+    return money(total_receipts - total_returns - total_paid)
+
+
 def _fingerprint(payload: SupplierPaymentCreateRequest) -> str:
     data = {
         "branch_id": str(payload.branch_id),
@@ -355,6 +363,45 @@ async def create_supplier_payment(
         supplier = supplier_result.mappings().first()
         if supplier is None:
             raise HTTPException(status_code=404, detail="Supplier not found")
+
+        supplier_balance_result = await db.execute(
+            text("""
+                SELECT
+                    COALESCE((
+                        SELECT SUM(receipt.total_amount)
+                          FROM purchase_receipts AS receipt
+                         WHERE receipt.organization_id = :organization_id
+                           AND receipt.supplier_id = :supplier_id
+                    ), 0)
+                    - COALESCE((
+                        SELECT SUM(supplier_return.total_amount)
+                          FROM supplier_returns AS supplier_return
+                         WHERE supplier_return.organization_id = :organization_id
+                           AND supplier_return.supplier_id = :supplier_id
+                    ), 0)
+                    - COALESCE((
+                        SELECT SUM(allocation.amount)
+                          FROM supplier_payment_allocations AS allocation
+                         WHERE allocation.organization_id = :organization_id
+                           AND allocation.supplier_id = :supplier_id
+                    ), 0) AS outstanding_amount
+            """),
+            {
+                "organization_id": organization_id,
+                "supplier_id": supplier_id,
+            },
+        )
+        supplier_outstanding = Decimal(
+            supplier_balance_result.scalar_one()
+        )
+        if payload.amount > supplier_outstanding:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Payment exceeds the supplier's total outstanding balance "
+                    "after returns and previous payments"
+                ),
+            )
 
         requested_allocations = {
             item.receipt_id: item.amount for item in payload.allocations
