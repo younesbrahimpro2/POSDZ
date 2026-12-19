@@ -32,6 +32,8 @@ ACCOUNT_MAPPING_CLASSES = {
     "output_tax_account_id": "liability",
     "inventory_account_id": "asset",
     "cost_of_goods_sold_account_id": "expense",
+    "accounts_payable_account_id": "liability",
+    "input_tax_account_id": "asset",
 }
 
 
@@ -221,7 +223,8 @@ async def get_accounting_mapping(
         text("""
             SELECT id, cash_account_id, bank_transfer_account_id, tpe_clearing_account_id,
                    sales_revenue_account_id, output_tax_account_id, inventory_account_id,
-                   cost_of_goods_sold_account_id, updated_at
+                   cost_of_goods_sold_account_id, accounts_payable_account_id,
+                   input_tax_account_id, updated_at
               FROM organization_accounting_mappings
              WHERE organization_id = :organization_id
         """),
@@ -294,12 +297,14 @@ async def save_accounting_mapping(
             INSERT INTO organization_accounting_mappings (
                 id, organization_id, cash_account_id, bank_transfer_account_id,
                 tpe_clearing_account_id, sales_revenue_account_id, output_tax_account_id,
-                inventory_account_id, cost_of_goods_sold_account_id, updated_at
+                inventory_account_id, cost_of_goods_sold_account_id,
+                accounts_payable_account_id, input_tax_account_id, updated_at
             )
             VALUES (
                 :id, :organization_id, :cash_account_id, :bank_transfer_account_id,
                 :tpe_clearing_account_id, :sales_revenue_account_id, :output_tax_account_id,
-                :inventory_account_id, :cost_of_goods_sold_account_id, now()
+                :inventory_account_id, :cost_of_goods_sold_account_id,
+                :accounts_payable_account_id, :input_tax_account_id, now()
             )
             ON CONFLICT (organization_id)
             DO UPDATE SET
@@ -310,10 +315,13 @@ async def save_accounting_mapping(
                 output_tax_account_id = EXCLUDED.output_tax_account_id,
                 inventory_account_id = EXCLUDED.inventory_account_id,
                 cost_of_goods_sold_account_id = EXCLUDED.cost_of_goods_sold_account_id,
+                accounts_payable_account_id = EXCLUDED.accounts_payable_account_id,
+                input_tax_account_id = EXCLUDED.input_tax_account_id,
                 updated_at = now()
             RETURNING id, cash_account_id, bank_transfer_account_id, tpe_clearing_account_id,
                       sales_revenue_account_id, output_tax_account_id, inventory_account_id,
-                      cost_of_goods_sold_account_id, updated_at
+                      cost_of_goods_sold_account_id, accounts_payable_account_id,
+                      input_tax_account_id, updated_at
         """),
         params,
     )
