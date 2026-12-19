@@ -15,13 +15,14 @@ POSDZ is the working repository for Smart Retail DZ, a hybrid local-and-cloud re
 - Product/category management with effective tax-rule assignment and price history.
 - Cash registers, idempotent cashier sessions, cash movements and reconciliation.
 - Branches, warehouses, derived inventory balances and idempotent stock count adjustments.
+- Supplier directory, idempotent purchase orders, confirmation and partial/full receipts into branch warehouses. Each receipt creates immutable line snapshots, stock ledger movements, a balanced payable journal, audit and outbox records in one transaction.
 - Chart of accounts, sale-posting mappings, effective-dated tax rules and accounting periods.
 - Browser POS: searchable catalogue, cart, split cash/bank-transfer/TPE payment records, atomic checkout and printable receipt. Sales history includes completed receipts, payment details, journal reference and reprint.
 - Checkout coordinates sale snapshots, payment records, stock decrements, balanced journal posting, audit and outbox in one PostgreSQL transaction.
 - Tenant RLS, append-only inventory/cash/price history and immutable completed sales and posted journals.
 - FastAPI modular monolith, exact-decimal domain functions, local Docker Compose PostgreSQL and GitHub Actions quality gates.
 
-This is an actively developed foundation with its first end-to-end sale vertical slice. It is not yet a production-certified retail system. Purchase receiving, transfers, customer/supplier return documents, full statutory accounting reports, cloud synchronisation worker, provider-certified TPE connectors, desktop packaging and independent legal/accounting approval remain unfinished.
+This is an actively developed foundation with its first end-to-end sale vertical slice. It is not yet a production-certified retail system. Supplier payment/settlement workflows, stock transfers, customer/supplier return documents, full statutory accounting reports, cloud synchronisation worker, provider-certified TPE connectors, desktop packaging and independent legal/accounting approval remain unfinished.
 
 ## Local development
 1. Copy .env.example to .env and use a long random development password.
@@ -29,7 +30,7 @@ This is an actively developed foundation with its first end-to-end sale vertical
 3. Install frontend dependencies: pnpm install.
 4. Start web: pnpm --filter @posdz/admin-web dev.
 5. In backend/api, create a Python 3.14 environment, install uv sync --extra dev, then run uv run uvicorn app.main:app --reload --port 8000.
-6. Apply reviewed migrations 0001–0008 using a dedicated migration role.
+6. Apply reviewed migrations 0001–0009 using a dedicated migration role.
 
 See docs/DEVELOPMENT.md for complete instructions.
 
