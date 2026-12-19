@@ -57,6 +57,26 @@ BEGIN
         RAISE EXCEPTION 'Cash movement was not recorded';
     END IF;
 
+    IF (
+        SELECT session.opening_amount
+               + COALESCE(SUM(
+                   CASE movement.movement_type
+                       WHEN 'cash_in' THEN movement.amount
+                       WHEN 'float' THEN movement.amount
+                       WHEN 'cash_out' THEN -movement.amount
+                       WHEN 'cash_drop' THEN -movement.amount
+                   END
+               ), 0)
+          FROM cash_sessions AS session
+          LEFT JOIN cash_movements AS movement
+            ON movement.cash_session_id = session.id
+           AND movement.organization_id = session.organization_id
+         WHERE session.id = '11111111-1111-4111-8111-111111111116'
+         GROUP BY session.opening_amount
+    ) <> 115.00 THEN
+        RAISE EXCEPTION 'Expected cash session balance did not reconcile';
+    END IF;
+
     BEGIN
         INSERT INTO cash_movements (
             organization_id, cash_session_id, movement_type, amount, reason,
