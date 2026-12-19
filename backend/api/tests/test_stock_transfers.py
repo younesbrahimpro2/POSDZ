@@ -1,7 +1,7 @@
 from decimal import Decimal
 
-from pydantic import ValidationError
 import pytest
+from pydantic import ValidationError
 
 from app.schemas.stock_transfers import StockTransferCreateRequest, StockTransferLineCreate
 
