@@ -77,6 +77,14 @@ BEGIN
         RAISE EXCEPTION 'RLS did not isolate stock transfer items';
     END IF;
 
+    IF (SELECT count(*) FROM supplier_returns) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate supplier returns';
+    END IF;
+
+    IF (SELECT count(*) FROM supplier_return_items) <> 1 THEN
+        RAISE EXCEPTION 'RLS did not isolate supplier return items';
+    END IF;
+
     IF EXISTS (
         SELECT 1 FROM memberships
          WHERE organization_id <> '11111111-1111-4111-8111-111111111111'
@@ -511,5 +519,29 @@ BEGIN
     END;
 END;
 $stock_transfer$;
+
+
+
+DO $supplier_return$
+BEGIN
+    BEGIN
+        UPDATE supplier_returns
+           SET reason = 'Should not be allowed'
+         WHERE id = '11111111-1111-4111-8111-111111115014';
+        RAISE EXCEPTION 'Supplier return history should be immutable';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        UPDATE supplier_return_items
+           SET quantity_returned = 0.750
+         WHERE id = '11111111-1111-4111-8111-111111115015';
+        RAISE EXCEPTION 'Supplier return line history should be immutable';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$supplier_return$;
 
 ROLLBACK;
