@@ -50,6 +50,19 @@ At repo root run `pnpm install` then `pnpm --filter @posdz/admin-web dev`. Open 
 - POST /api/v1/sales/checkout — atomically finalises a sale, captures manual payment records, decrements stock, posts a balanced journal and emits audit/outbox events. Requires `Idempotency-Key`.
 - GET /api/v1/sales and GET /api/v1/sales/{id} — recent completed sales and receipt details.
 
+## POS sales endpoints
+- POST /api/v1/sales/checkout — atomic checkout; requires Idempotency-Key, open cashier session, branch warehouse, sufficient stock, mapped accounts and an open accounting period.
+- GET /api/v1/sales — recent completed sales.
+- GET /api/v1/sales/{id} — completed receipt and payment detail.
+
+The current checkout supports one or more cash/bank-transfer/TPE payment rows in the API. The browser POS currently submits one selected payment method per sale. Bank transfer and TPE are manually recorded after the cashier verifies the external reference; this is not a bank-provider integration.
+
+## Accounting configuration
+- GET/POST/PATCH /api/v1/accounting/accounts
+- GET/PUT /api/v1/accounting/mapping
+- GET/POST /api/v1/accounting/tax-rules
+- GET/POST /api/v1/accounting/periods
+
 ## Inventory endpoints currently implemented
 - GET /api/v1/branches — list branches available to the signed-in organisation.
 - GET/POST /api/v1/inventory/warehouses — list/create warehouses.
