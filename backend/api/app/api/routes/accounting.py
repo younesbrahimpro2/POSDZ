@@ -362,6 +362,38 @@ async def create_tax_rule(
     db: DbSession,
     principal: Annotated[Principal, Depends(require_permission("finance:write"))],
 ):
+    # Serialise effective-date checks per organisation to prevent concurrent overlaps.
+    await db.execute(
+        text("""
+            SELECT id FROM organizations
+             WHERE id = :organization_id
+             FOR UPDATE
+        """),
+        {"organization_id": principal.organization_id},
+    )
+    overlap = await db.execute(
+        text("""
+            SELECT id
+              FROM tax_rules
+             WHERE organization_id = :organization_id
+               AND code = :code
+               AND daterange(valid_from, COALESCE(valid_until + 1, 'infinity'::date), '[)')
+                   && daterange(:valid_from, COALESCE(:valid_until + 1, 'infinity'::date), '[)')
+             LIMIT 1
+        """),
+        {
+            "organization_id": principal.organization_id,
+            "code": payload.code,
+            "valid_from": payload.valid_from,
+            "valid_until": payload.valid_until,
+        },
+    )
+    if overlap.first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Tax rule effective dates overlap an existing rule with the same code",
+        )
+
     rule_id = uuid4()
     try:
         result = await db.execute(
