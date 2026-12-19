@@ -89,3 +89,131 @@ VALUES
         '22222222-2222-4222-8222-222222222206',
         '22222222-2222-4222-8222-222222222207'
     );
+
+
+-- Purchasing fixtures exercise the new receipt tables under runtime-role RLS.
+INSERT INTO suppliers (
+    id, organization_id, code, legal_name, phone
+)
+VALUES
+    ('11111111-1111-4111-8111-111111115001',
+     '11111111-1111-4111-8111-111111111111', 'SUP-A', 'Supplier A', '0550000001'),
+    ('22222222-2222-4222-8222-222222225001',
+     '22222222-2222-4222-8222-222222222222', 'SUP-B', 'Supplier B', '0550000002');
+
+INSERT INTO purchases (
+    id, organization_id, branch_id, supplier_id, document_number, status,
+    currency_code, subtotal, tax_total, total_amount, idempotency_key,
+    request_fingerprint, created_by
+)
+VALUES
+    ('11111111-1111-4111-8111-111111115002',
+     '11111111-1111-4111-8111-111111111111',
+     '11111111-1111-4111-8111-111111111112',
+     '11111111-1111-4111-8111-111111115001',
+     'RLS-PO-A', 'part_received', 'DZD', 20.00, 0.00, 20.00,
+     'rls-purchase-a', repeat('a', 64),
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    ('22222222-2222-4222-8222-222222225002',
+     '22222222-2222-4222-8222-222222222222',
+     '22222222-2222-4222-8222-222222222223',
+     '22222222-2222-4222-8222-222222225001',
+     'RLS-PO-B', 'part_received', 'DZD', 40.00, 0.00, 40.00,
+     'rls-purchase-b', repeat('b', 64),
+     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+
+INSERT INTO purchase_items (
+    id, organization_id, purchase_id, product_id,
+    quantity_ordered, quantity_received, unit_cost, tax_amount
+)
+VALUES
+    ('11111111-1111-4111-8111-111111115003',
+     '11111111-1111-4111-8111-111111111111',
+     '11111111-1111-4111-8111-111111115002',
+     '11111111-1111-4111-8111-111111111114',
+     2.000, 1.000, 10.0000, 0.00),
+    ('22222222-2222-4222-8222-222222225003',
+     '22222222-2222-4222-8222-222222222222',
+     '22222222-2222-4222-8222-222222225002',
+     '22222222-2222-4222-8222-222222222225',
+     2.000, 1.000, 20.0000, 0.00);
+
+INSERT INTO accounting_periods (
+    id, organization_id, name, starts_on, ends_on
+)
+VALUES
+    ('11111111-1111-4111-8111-111111115004',
+     '11111111-1111-4111-8111-111111111111',
+     'Purchase RLS A', DATE '2026-01-01', DATE '2027-12-31'),
+    ('22222222-2222-4222-8222-222222225004',
+     '22222222-2222-4222-8222-222222222222',
+     'Purchase RLS B', DATE '2026-01-01', DATE '2027-12-31');
+
+INSERT INTO journal_entries (
+    id, organization_id, branch_id, accounting_period_id, entry_number,
+    entry_date, source_type, source_id, description, currency_code,
+    status, created_by
+)
+VALUES
+    ('11111111-1111-4111-8111-111111115005',
+     '11111111-1111-4111-8111-111111111111',
+     '11111111-1111-4111-8111-111111111112',
+     '11111111-1111-4111-8111-111111115004',
+     'RLS-PURCHASE-JRN-A', CURRENT_DATE, 'purchase_receipt',
+     '11111111-1111-4111-8111-111111115006',
+     'RLS purchase receipt A', 'DZD', 'draft',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    ('22222222-2222-4222-8222-222222225005',
+     '22222222-2222-4222-8222-222222222222',
+     '22222222-2222-4222-8222-222222222223',
+     '22222222-2222-4222-8222-222222225004',
+     'RLS-PURCHASE-JRN-B', CURRENT_DATE, 'purchase_receipt',
+     '22222222-2222-4222-8222-222222225006',
+     'RLS purchase receipt B', 'DZD', 'draft',
+     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+
+INSERT INTO purchase_receipts (
+    id, organization_id, purchase_id, branch_id, warehouse_id,
+    receipt_number, supplier_delivery_note, idempotency_key,
+    request_fingerprint, subtotal, tax_total, total_amount,
+    journal_entry_id, received_by
+)
+VALUES
+    ('11111111-1111-4111-8111-111111115006',
+     '11111111-1111-4111-8111-111111111111',
+     '11111111-1111-4111-8111-111111115002',
+     '11111111-1111-4111-8111-111111111112',
+     '11111111-1111-4111-8111-111111111117',
+     'PR-MAIN-00000001', 'SUP-DELIVERY-A', 'rls-receipt-a',
+     repeat('c', 64), 10.00, 0.00, 10.00,
+     '11111111-1111-4111-8111-111111115005',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    ('22222222-2222-4222-8222-222222225006',
+     '22222222-2222-4222-8222-222222222222',
+     '22222222-2222-4222-8222-222222225002',
+     '22222222-2222-4222-8222-222222222223',
+     '22222222-2222-4222-8222-222222222228',
+     'PR-MAIN-00000001', 'SUP-DELIVERY-B', 'rls-receipt-b',
+     repeat('d', 64), 20.00, 0.00, 20.00,
+     '22222222-2222-4222-8222-222222225005',
+     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+
+INSERT INTO purchase_receipt_items (
+    id, organization_id, receipt_id, purchase_id, purchase_item_id,
+    product_id, quantity_received, unit_cost, subtotal, tax_amount, total_amount
+)
+VALUES
+    ('11111111-1111-4111-8111-111111115007',
+     '11111111-1111-4111-8111-111111111111',
+     '11111111-1111-4111-8111-111111115006',
+     '11111111-1111-4111-8111-111111115002',
+     '11111111-1111-4111-8111-111111115003',
+     '11111111-1111-4111-8111-111111111114',
+     1.000, 10.0000, 10.00, 0.00, 10.00),
+    ('22222222-2222-4222-8222-222222225007',
+     '22222222-2222-4222-8222-222222222222',
+     '22222222-2222-4222-8222-222222225006',
+     '22222222-2222-4222-8222-222222225002',
+     '22222222-2222-4222-8222-222222225003',
+     '22222222-2222-4222-8222-222222222225',
+     1.000, 20.0000, 20.00, 0.00, 20.00);
