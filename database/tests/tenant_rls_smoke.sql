@@ -58,7 +58,7 @@ VALUES (
     'Initial physical count', 4.250
 );
 
-DO $
+DO $stock$
 BEGIN
     IF (SELECT count(*) FROM inventory_movements) <> 1 THEN
         RAISE EXCEPTION 'Stock adjustment was not recorded';
@@ -100,8 +100,7 @@ BEGIN
         NULL;
     END;
 END;
-$;
-
+$stock$;
 INSERT INTO cash_movements (
     organization_id, cash_session_id, movement_type, amount, reason,
     created_by, idempotency_key
