@@ -13,6 +13,7 @@ import { InventoryPage } from "@/features/inventory/inventory-page";
 import { FinancePage } from "@/features/finance/finance-page";
 import { PosPage } from "@/features/pos/pos-page";
 import { SalesHistoryPage } from "@/features/sales/sales-history-page";
+import { PurchasesPage } from "@/features/purchases/purchases-page";
 import ar from "@/i18n/messages/ar.json";
 import fr from "@/i18n/messages/fr.json";
 import en from "@/i18n/messages/en.json";
@@ -298,6 +299,8 @@ export function WorkspacePage() {
             <FinancePage locale={locale} />
           ) : activeModule === "inventory" ? (
             <InventoryPage locale={locale} />
+          ) : activeModule === "purchases" ? (
+            <PurchasesPage locale={locale} />
           ) : activeModule === "catalogue" ? (
             <ProductsPage locale={locale} />
           ) : (
