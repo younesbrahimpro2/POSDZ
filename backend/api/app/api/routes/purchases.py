@@ -868,6 +868,23 @@ async def receive_purchase(
                 detail="Configure an input tax account before receiving taxable purchases",
             )
 
+        if mapping["inventory_account_id"] == mapping["accounts_payable_account_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Inventory and accounts payable must use different accounts",
+            )
+        if (
+            tax_total > 0
+            and mapping["input_tax_account_id"] in {
+                mapping["inventory_account_id"],
+                mapping["accounts_payable_account_id"],
+            }
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Input tax must use a separate account from inventory and payables",
+            )
+
         account_expectations = {
             mapping["inventory_account_id"]: "asset",
             mapping["accounts_payable_account_id"]: "liability",
