@@ -7,7 +7,11 @@ from app.core import security
 
 
 def configure_test_secret(monkeypatch) -> None:
-    monkeypatch.setattr(security.settings, "jwt_secret", SecretStr("test-only-secret-key-that-is-at-least-32-bytes-long"))
+    monkeypatch.setattr(
+        security.settings,
+        "jwt_secret",
+        SecretStr("test-only-secret-key-that-is-at-least-32-bytes-long"),
+    )
 
 
 def test_password_hash_verifies_without_exposing_plaintext(monkeypatch) -> None:
