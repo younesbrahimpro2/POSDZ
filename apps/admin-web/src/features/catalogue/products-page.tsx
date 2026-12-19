@@ -73,12 +73,32 @@ const copy: Record<Locale, Record<string, string>> = {
 };
 
 function formatDzd(value: string, locale: Locale) {
-  const amount = Number(value);
-  return new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : locale === "fr" ? "fr-DZ" : "en-DZ", {
+  const localeName = locale === "ar" ? "ar-DZ" : locale === "fr" ? "fr-DZ" : "en-DZ";
+  const normalised = value.trim();
+  const negative = normalised.startsWith("-");
+  const unsigned = negative ? normalised.slice(1) : normalised;
+  const [wholePart = "0", fractionPart = "00"] = unsigned.split(".");
+  const wholeValue = BigInt(wholePart || "0");
+  const fraction = fractionPart.padEnd(2, "0").slice(0, 2);
+  const integerText = new Intl.NumberFormat(localeName, {
+    maximumFractionDigits: 0,
+    useGrouping: true,
+  }).format(negative ? -wholeValue : wholeValue);
+
+  const template = new Intl.NumberFormat(localeName, {
     style: "currency",
     currency: "DZD",
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount);
+  }).formatToParts(0);
+  const numericTypes = new Set(["integer", "group", "decimal", "fraction"]);
+  const firstNumeric = template.findIndex((part) => numericTypes.has(part.type));
+  const lastNumeric = template.findLastIndex((part) => numericTypes.has(part.type));
+  const prefix = template.slice(0, firstNumeric).map((part) => part.value).join("");
+  const suffix = template.slice(lastNumeric + 1).map((part) => part.value).join("");
+  const decimal = template.find((part) => part.type === "decimal")?.value ?? ".";
+  const sign = negative && wholeValue === 0n ? "-" : "";
+  return prefix + sign + integerText.replace(/^-/, "") + decimal + fraction + suffix;
 }
 
 type Props = { locale: Locale };
