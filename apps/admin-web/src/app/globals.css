@@ -821,3 +821,34 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   .supplier-statement-receipt { grid-template-columns:minmax(0,1fr) repeat(2,minmax(70px,.65fr)); }
   .supplier-statement-receipt>strong { grid-column:2/-1; }
 }
+
+
+/* Stock transfers */
+.stock-transfers-panel { display:grid; gap:13px; padding:16px; border:1px solid var(--line); border-radius:15px; background:#fff; }
+.stock-transfer-heading { display:flex; align-items:center; gap:10px; color:var(--forest); }
+.stock-transfer-heading h2 { margin:0; color:var(--ink); font-size:14px; font-weight:850; }
+.stock-transfer-heading p { margin:4px 0 0; color:var(--muted); font-size:10px; }
+.stock-transfer-lines { display:grid; gap:8px; }
+.stock-transfer-line { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(110px,.65fr) 34px; align-items:end; gap:9px; padding:10px; border:1px solid #edf1ed; border-radius:11px; background:#fbfcfb; }
+.stock-transfer-line label { display:grid; gap:6px; color:var(--muted); font-size:10px; font-weight:750; }
+.stock-transfer-line input,.stock-transfer-line select { width:100%; min-width:0; min-height:39px; padding:0 10px; border:1px solid var(--line); border-radius:9px; background:white; color:var(--ink); font:inherit; font-size:12px; }
+.stock-transfer-line input:focus,.stock-transfer-line select:focus { outline:none; border-color:var(--forest); box-shadow:0 0 0 3px rgba(44,105,72,.08); }
+.inventory-transfer-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.stock-transfer-history { display:grid; gap:7px; }
+.stock-transfer-history-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:12px; width:100%; padding:11px 12px; border:1px solid #edf1ed; border-radius:11px; background:#fff; color:var(--text); text-align:start; cursor:pointer; }
+.stock-transfer-history-row:hover { border-color:#a8c0ae; background:#f7faf7; }
+.stock-transfer-history-row>span:first-child { display:grid; gap:4px; min-width:0; }
+.stock-transfer-history-row strong { color:var(--ink); font-size:10px; }
+.stock-transfer-history-row small,.stock-transfer-history-row>span:not(:first-child) { color:var(--muted); font-size:9px; }
+.stock-transfer-detail { display:grid; gap:9px; padding:13px; border:1px solid #e5ece6; border-radius:12px; background:#f8fbf8; }
+.stock-transfer-detail p { margin:0; color:var(--muted); font-size:10px; }
+.stock-transfer-detail-row { display:grid; grid-template-columns:minmax(0,1fr) repeat(2,auto); gap:7px 12px; padding:9px; border:1px solid #e9efe9; border-radius:10px; background:white; }
+.stock-transfer-detail-row strong { color:var(--ink); font-size:10px; }
+.stock-transfer-detail-row span,.stock-transfer-detail-row small { color:var(--muted); font-size:9px; }
+.stock-transfer-detail-row small { grid-column:1/-1; }
+@media (max-width:620px) {
+  .stock-transfer-history-row { grid-template-columns:minmax(0,1fr) auto; }
+  .stock-transfer-history-row>span:last-child { grid-column:1/-1; }
+  .stock-transfer-detail-row { grid-template-columns:minmax(0,1fr) auto; }
+  .stock-transfer-detail-row small { grid-column:1/-1; }
+}
