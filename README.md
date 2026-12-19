@@ -24,7 +24,7 @@ It is being developed around reliable checkout, inventory movements, purchasing,
 - `docs/` — product scope, architecture, accounting/inventory rules, TPE boundary, UX system, security/compliance gates, roadmap and test strategy.
 - `.github/instructions` — persistent engineering instructions for frontend, backend, database, security and quality.
 
-This is still a development foundation, not a production-ready POS. Authentication and tenant-scoped sessions, product/category CRUD, price history, cash register/session operations and cash reconciliation are implemented at the API boundary. Inventory workflows, completed checkout, cloud sync worker, production accounting workflows, approved terminal connectors and desktop packaging remain planned work.
+This is still a development foundation, not a production-ready POS. Authentication and tenant-scoped sessions, product/category CRUD, price history, cash register/session operations, cash reconciliation, warehouse management and idempotent stock adjustments are implemented at the API boundary. Purchase receipts, transfers, completed checkout, sale-linked stock consumption, cloud sync worker, production accounting workflows, approved terminal connectors and desktop packaging remain planned work.
 
 ## Local development
 
@@ -33,7 +33,7 @@ This is still a development foundation, not a production-ready POS. Authenticati
 3. Install web dependencies at the repository root: `pnpm install`.
 4. Start the web app: `pnpm --filter @posdz/admin-web dev`.
 5. In `backend/api`, create a Python 3.14 virtual environment, install `uv sync --extra dev`, then run `uv run uvicorn app.main:app --reload --port 8000`.
-6. Apply reviewed SQL migrations `0001`–`0003` using the database owner/migration role; the API must connect as the restricted `posdz_app` role.
+6. Apply reviewed SQL migrations `0001`–`0006` using the database owner/migration role; the API must connect as the restricted `posdz_app` role.
 
 Detailed commands are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
