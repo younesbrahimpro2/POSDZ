@@ -767,7 +767,7 @@ async def create_supplier_return(
                     )
                     VALUES (
                         :id, :organization_id, :product_id, :warehouse_id,
-                        'supplier_return', :quantity_delta, :unit_cost,
+                        'transfer_out', :quantity_delta, :unit_cost,
                         'supplier_return', :source_id, :idempotency_key,
                         :created_by, :reason, :balance_after
                     )
