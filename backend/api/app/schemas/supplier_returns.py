@@ -30,7 +30,7 @@ class SupplierReturnLineCreate(BaseModel):
 class SupplierReturnCreateRequest(BaseModel):
     receipt_id: UUID
     supplier_credit_note: str | None = Field(default=None, max_length=120)
-    reason: str = Field(min_length=3, max_length=300)
+    reason: str = Field(max_length=300)
     items: list[SupplierReturnLineCreate] = Field(min_length=1, max_length=100)
 
     @field_validator("supplier_credit_note")
