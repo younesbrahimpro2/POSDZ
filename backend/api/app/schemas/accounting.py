@@ -60,6 +60,8 @@ class AccountingMappingUpdateRequest(BaseModel):
     output_tax_account_id: UUID | None = None
     inventory_account_id: UUID
     cost_of_goods_sold_account_id: UUID
+    accounts_payable_account_id: UUID | None = None
+    input_tax_account_id: UUID | None = None
 
 
 class AccountingMappingResponse(BaseModel):
@@ -71,6 +73,8 @@ class AccountingMappingResponse(BaseModel):
     output_tax_account_id: UUID | None
     inventory_account_id: UUID
     cost_of_goods_sold_account_id: UUID
+    accounts_payable_account_id: UUID | None
+    input_tax_account_id: UUID | None
     updated_at: datetime
 
 
