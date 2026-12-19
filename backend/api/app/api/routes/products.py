@@ -126,7 +126,7 @@ async def create_product(
         result = await db.execute(
             text("""
                 INSERT INTO products (
-                    id, organization_id, category_id, tax_rule_id, sku, barcode, name, description,
+                    id, organization_id, category_id, sku, barcode, name, description,
                     unit_code, selling_price, cost_price, tax_rule_id
                 )
                 VALUES (
