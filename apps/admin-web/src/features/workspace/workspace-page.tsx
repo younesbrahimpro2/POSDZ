@@ -10,6 +10,7 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { ProductsPage } from "@/features/catalogue/products-page";
 import { CashPage } from "@/features/cash/cash-page";
 import { InventoryPage } from "@/features/inventory/inventory-page";
+import { FinancePage } from "@/features/finance/finance-page";
 import ar from "@/i18n/messages/ar.json";
 import fr from "@/i18n/messages/fr.json";
 import en from "@/i18n/messages/en.json";
@@ -287,6 +288,8 @@ export function WorkspacePage() {
             </>
           ) : activeModule === "cash" ? (
             <CashPage locale={locale} />
+          ) : activeModule === "finance" ? (
+            <FinancePage locale={locale} />
           ) : activeModule === "inventory" ? (
             <InventoryPage locale={locale} />
           ) : activeModule === "catalogue" ? (
