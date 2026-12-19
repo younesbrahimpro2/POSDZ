@@ -544,3 +544,63 @@ END;
 $$;
 
 -- The application role must not own these tables and must not have BYPASSRLS.
+
+
+-- Device identity and append-only audit trail used by local/cloud operations.
+CREATE TABLE device_nodes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE RESTRICT,
+    branch_id UUID NOT NULL,
+    device_key TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    credential_fingerprint TEXT,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'active', 'revoked')),
+    last_seen_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (id, organization_id),
+    UNIQUE (organization_id, device_key),
+    FOREIGN KEY (branch_id, organization_id)
+        REFERENCES branches(id, organization_id) ON DELETE RESTRICT
+);
+
+CREATE TABLE audit_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE RESTRICT,
+    actor_user_id UUID REFERENCES users(id) ON DELETE RESTRICT,
+    device_node_id UUID,
+    action TEXT NOT NULL,
+    subject_type TEXT NOT NULL,
+    subject_id UUID,
+    request_id TEXT,
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    FOREIGN KEY (device_node_id, organization_id)
+        REFERENCES device_nodes(id, organization_id) ON DELETE RESTRICT
+);
+CREATE INDEX audit_events_org_time_idx
+    ON audit_events (organization_id, occurred_at DESC);
+CREATE INDEX audit_events_subject_idx
+    ON audit_events (organization_id, subject_type, subject_id, occurred_at DESC);
+
+ALTER TABLE device_nodes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_scope ON device_nodes
+    USING (organization_id = NULLIF(current_setting('app.organization_id', true), '')::UUID)
+    WITH CHECK (organization_id = NULLIF(current_setting('app.organization_id', true), '')::UUID);
+
+ALTER TABLE audit_events ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_scope ON audit_events
+    USING (organization_id = NULLIF(current_setting('app.organization_id', true), '')::UUID)
+    WITH CHECK (organization_id = NULLIF(current_setting('app.organization_id', true), '')::UUID);
+
+CREATE FUNCTION reject_audit_history_mutation() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'Audit history is append-only'
+        USING ERRCODE = '23514';
+END;
+$$;
+
+CREATE TRIGGER audit_events_append_only
+BEFORE UPDATE OR DELETE ON audit_events
+FOR EACH ROW EXECUTE FUNCTION reject_audit_history_mutation();
