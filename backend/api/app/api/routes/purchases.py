@@ -38,6 +38,19 @@ def _fingerprint(value: dict) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+async def _lock_idempotency_key(
+    db: AsyncSession,
+    organization_id: UUID,
+    idempotency_key: str,
+) -> None:
+    # Serialise concurrent retries using the same organisation/key pair.
+    lock_key = f"{organization_id}:{idempotency_key}"
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+        {"lock_key": lock_key},
+    )
+
+
 def _purchase_fingerprint(payload: PurchaseCreateRequest) -> str:
     return _fingerprint({
         "branch_id": str(payload.branch_id),
@@ -382,6 +395,7 @@ async def create_purchase(
 ):
     organization_id = principal.organization_id
     fingerprint = _purchase_fingerprint(payload)
+    await _lock_idempotency_key(db, organization_id, idempotency_key)
 
     existing_result = await db.execute(
         text("""
@@ -651,6 +665,7 @@ async def receive_purchase(
 ):
     organization_id = principal.organization_id
     fingerprint = _receipt_fingerprint(payload)
+    await _lock_idempotency_key(db, organization_id, idempotency_key)
 
     existing_result = await db.execute(
         text("""
