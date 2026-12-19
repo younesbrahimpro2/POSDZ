@@ -42,6 +42,28 @@ Tax amounts are entered per purchase line from the supplier's document. The syst
 - PostgreSQL row-level security protects suppliers, purchases and receipt records. Runtime credentials do not own tables and cannot bypass RLS.
 - Journal posting, received quantities, stock movements, audit and outbox records commit atomically.
 
+## Supplier statements and settlement
+
+The supplier statement endpoint totals received goods, allocated payments and the outstanding balance per receipt. The web workspace exposes the same information with payment history.
+
+A payment can be allocated across one or more unpaid receipts for the same supplier and branch. The sum of all allocations must equal the payment amount, and no allocation may exceed a receipt's remaining balance. Receipt rows are locked while outstanding amounts are checked, so concurrent payments cannot over-allocate the same receipt. A transaction-scoped advisory lock makes retries idempotent.
+
+Supported settlement methods:
+
+- **Cash:** requires an open cash session in the same branch, checks available cash while holding the session lock, and records an immutable cash-out movement.
+- **Bank transfer:** requires a manual transfer reference and records a bank settlement. It does not verify the transfer against a bank or payment provider.
+
+The settlement journal is:
+
+| Account | Debit | Credit |
+|---|---:|---:|
+| Accounts payable | Allocated payment amount | |
+| Cash or bank | | Payment amount |
+
+Only manager/owner roles and accountants can settle supplier balances. Cash settlement additionally requires the normal cash-session permission; an accountant without that permission can record bank transfers but cannot withdraw cash from a register.
+
+Payment records and allocations are immutable. Corrections must be represented by a future reversal workflow, not by editing historic payments.
+
 ## Current limits
 
-Supplier payments, settlement/reconciliation, purchase-order cancellation, returns to suppliers, landed-cost allocation, stock transfers and a dedicated vendor statement are not implemented yet. A purchase receipt records goods received and the payable balance; it does not settle the supplier invoice.
+Purchase-order cancellation/reversal, supplier returns, customer returns, landed-cost allocation, stock transfers, automated bank verification, supplier-payment refunds and full statutory accounting reports are not implemented yet. The settlement journal reduces the payable balance, but does not represent bank confirmation or statutory approval.
