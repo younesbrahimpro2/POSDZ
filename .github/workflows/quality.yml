@@ -72,9 +72,25 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
-      - name: Apply initial schema to clean PostgreSQL 19
+      - name: Create restricted application role
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -c "CREATE ROLE posdz_app LOGIN PASSWORD 'posdz-ci-password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS"
+      - name: Apply schema migrations to PostgreSQL 19
         env:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0001_core_schema.sql
           psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0002_identity_sessions.sql
+          psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0003_runtime_role_and_user_rls.sql
+      - name: Seed isolated organisation fixtures
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/tests/seed_rls_smoke.sql
+      - name: Verify runtime-role tenant isolation
+        env:
+          PGPASSWORD: posdz-ci-password
+        run: |
+          psql -h 127.0.0.1 -U posdz_app -d posdz_test -v ON_ERROR_STOP=1 -f database/tests/tenant_rls_smoke.sql
