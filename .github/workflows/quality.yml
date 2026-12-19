@@ -89,8 +89,7 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0006_stock_policy.sql
           psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0007_accounting_mapping_and_sale_snapshots.sql
           psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0008_sale_checkout_integrity.sql
-          psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0008_sale_checkout_integrity.sql
-          psql -h 127.0.0.1 -U postgres -d posdz_test -v ON_ERROR_STOP=1 -f database/migrations/0007_accounting_mapping_and_sale_snapshots.sql
+
       - name: Seed isolated organisation fixtures
         env:
           PGPASSWORD: postgres
