@@ -80,7 +80,9 @@ class ProductUpdateRequest(BaseModel):
 
     @field_validator("selling_price")
     @classmethod
-    def normalise_selling_price(cls, value: Decimal) -> Decimal:
+    def normalise_selling_price(cls, value: Decimal | None) -> Decimal:
+        if value is None:
+            raise ValueError("selling_price cannot be null")
         return money(value, field="selling_price")
 
     @field_validator("cost_price")
