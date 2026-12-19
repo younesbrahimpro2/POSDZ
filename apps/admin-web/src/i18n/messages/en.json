@@ -8,6 +8,7 @@
   "pos": "Point of sale",
   "cash": "Cash registers",
   "catalogue": "Products",
+  "cancel": "Cancel",
   "inventory": "Inventory",
   "purchases": "Purchases",
   "sales": "Sales",
