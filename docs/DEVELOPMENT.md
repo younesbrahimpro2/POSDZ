@@ -40,6 +40,16 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ## Web
 At repo root run `pnpm install` then `pnpm --filter @posdz/admin-web dev`. Open http://localhost:3000.
 
+## Accounting configuration endpoints
+- GET/POST/PATCH /api/v1/accounting/accounts — organisation chart of accounts.
+- GET/PUT /api/v1/accounting/mapping — payment, revenue, tax, inventory and COGS posting map.
+- GET/POST /api/v1/accounting/tax-rules — effective-dated organisation tax rules.
+- GET/POST /api/v1/accounting/periods — non-overlapping accounting periods.
+
+## Sales and POS endpoints
+- POST /api/v1/sales/checkout — atomically finalises a sale, captures manual payment records, decrements stock, posts a balanced journal and emits audit/outbox events. Requires `Idempotency-Key`.
+- GET /api/v1/sales and GET /api/v1/sales/{id} — recent completed sales and receipt details.
+
 ## Inventory endpoints currently implemented
 - GET /api/v1/branches — list branches available to the signed-in organisation.
 - GET/POST /api/v1/inventory/warehouses — list/create warehouses.
