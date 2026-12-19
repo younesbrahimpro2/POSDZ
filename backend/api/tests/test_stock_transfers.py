@@ -5,7 +5,6 @@ from pydantic import ValidationError
 
 from app.schemas.stock_transfers import StockTransferCreateRequest, StockTransferLineCreate
 
-
 SOURCE = "11111111-1111-4111-8111-111111111117"
 DESTINATION = "11111111-1111-4111-8111-111111111118"
 PRODUCT_A = "11111111-1111-4111-8111-111111111114"
