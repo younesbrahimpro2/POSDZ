@@ -402,6 +402,12 @@ async def create_supplier_payment(
                 detail="Configure accounts payable and the selected settlement account first",
             )
 
+        if mapping["accounts_payable_account_id"] == asset_account_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Accounts payable and settlement asset must use different accounts",
+            )
+
         account_ids = [mapping["accounts_payable_account_id"], asset_account_id]
         accounts_result = await db.execute(
             text("""
