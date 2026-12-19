@@ -70,4 +70,4 @@ Draft or confirmed purchase orders may be cancelled before any goods have been r
 
 A partially received or fully received order cannot be cancelled. Its correction requires a separate supplier-return or reversal workflow.
 
-Supplier returns, customer returns, landed-cost allocation, automated bank verification, supplier-payment refunds and full statutory accounting reports are not implemented yet. The settlement journal reduces the payable balance, but does not represent bank confirmation or statutory approval.
+Customer returns, landed-cost allocation, automated bank verification, supplier-payment refunds and full statutory accounting reports are not implemented yet. Supplier returns are limited to goods traceable to a purchase receipt and stock still present in that receipt's warehouse.
